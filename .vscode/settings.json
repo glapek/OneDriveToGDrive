@@ -1,0 +1,8 @@
+{
+    "inlineChat.enableV2": true,
+    "chat.tools.terminal.autoReplyToPrompts": true,
+    "chat.emptyState.history.enabled": true,
+    "chat.editing.autoAcceptDelay": 15,
+    "chat.agent.thinkingStyle": "fixedScrolling",
+    "chat.agent.maxRequests": 150
+}

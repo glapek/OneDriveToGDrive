@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    services: {}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Use Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build frontend
+        run: npm run build:frontend
+
+      - name: Start backend (TEST_MODE)
+        run: |
+          nohup env TEST_MODE=true node backend/index.js > backend.log 2>&1 &
+          echo $! > backend.pid
+
+      - name: Wait for backend health
+        run: |
+          for i in {1..20}; do
+            if curl -sS http://localhost:3001/health | grep -q '"ok":true'; then
+              echo 'Backend healthy'; break
+            fi
+            echo 'Waiting for backend...'; sleep 1
+          done
+
+      - name: Run API tests
+        run: npm run test:api
+
+      - name: Run integration tests
+        run: npm run test:integration
+
+      - name: Build Docker image
+        run: docker build -t onedrive-to-gdrive:ci .
+
+      - name: Run Docker container
+        run: |
+          docker run -d --name onedrive-ci -p 3002:3001 onedrive-to-gdrive:ci
+          for i in {1..20}; do
+            if curl -sS http://localhost:3002/health | grep -q '"ok":true'; then
+              echo 'Container healthy'; break
+            fi
+            echo 'Waiting for container...'; sleep 1
+          done
+
+      - name: Stop and remove container
+        if: always()
+        run: |
+          docker rm -f onedrive-ci || true
+          docker image rm onedrive-to-gdrive:ci || true
+
+      - name: Stop backend
+        if: always()
+        run: |
+          kill $(cat backend.pid) || true
+          rm -f backend.pid || true
+          tail -n 200 backend.log || true
