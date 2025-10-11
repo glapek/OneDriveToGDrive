@@ -1,14 +1,23 @@
 # OneDrive ↔ Google Drive Transfer
 
-Aplikacja webowa do transferu plików pomiędzy OneDrive Personal a Google Drive z pełnym OAuth 2.0 flow i encrypted storage.
+Aplikacja webowa do transferu plików pomiędzy OneDrive Personal a Google Drive z pełnym OAuth 2.0 flow, encrypted storage, i modern Apple-inspired UI.
 
 ## 📚 Dokumentacja
 
+### Setup & Quick Start
 - **[QUICK_REFERENCE.md](QUICK_REFERENCE.md)** - ⚡ Szybki przewodnik (komendy, konfiguracja, troubleshooting)
+- **[SETUP_COMPLETE.md](SETUP_COMPLETE.md)** - Podsumowanie wykonanych kroków
+- **[UPDATE_SUMMARY.md](UPDATE_SUMMARY.md)** - 🚀 **NOWE** - Podsumowanie ostatnich zmian
+- **[FRONTEND_INTEGRATION_GUIDE.md](FRONTEND_INTEGRATION_GUIDE.md)** - 🎯 **NOWE** - Instrukcja integracji frontendu
+
+### Testing & Configuration
 - **[TESTING.md](TESTING.md)** - Kompleksowa instrukcja testowania i konfiguracji
 - **[SMTP_CONFIG.md](SMTP_CONFIG.md)** - Przykłady konfiguracji SMTP dla różnych dostawców
 - **[backend/VAPID_SETUP.md](backend/VAPID_SETUP.md)** - Setup Web Push notifications
-- **[SETUP_COMPLETE.md](SETUP_COMPLETE.md)** - Podsumowanie wykonanych kroków
+
+### Development
+- **[API_REFERENCE.md](API_REFERENCE.md)** - 📖 **NOWE** - Dokumentacja API endpointów
+- **[STYLE_MIGRATION_GUIDE.md](STYLE_MIGRATION_GUIDE.md)** - 🎨 **NOWE** - Przewodnik migracji stylów
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** - Zasady kontrybuowania
 - **[PROJECT_SUMMARY.md](PROJECT_SUMMARY.md)** - Szczegółowe podsumowanie projektu
 
@@ -21,31 +30,44 @@ Aplikacja webowa do transferu plików pomiędzy OneDrive Personal a Google Drive
 - **Automatyczny token refresh** gdy access token wygasa
 
 ### 📁 Operacje na plikach
-- Listowanie plików i katalogów z obu usług
-- Nawigacja po strukturze folderów z breadcrumbs
-- Multi-select dla wielu plików naraz
-- Transfer plików pomiędzy usługami (stream lub lokalny temp z czyszczeniem)
-- Per-plikowe progress bary w czasie rzeczywistym (WebSocket)
-- Drag & drop upload lokalnych plików do obu chmur
-- Podgląd plików (preview) przed transferem
+- **Listowanie plików i folderów** z obu usług z nawigacją breadcrumbs
+- **Rekursywny transfer folderów** 🆕 - całe struktury katalogów z zachowaniem hierarchii
+- **Wybór folderu docelowego** 🆕 - transfer do wybranego katalogu
+- **Timestamp w nazwie** 🆕 - automatyczne dodanie timestampa do nazwy (conflict resolution)
+- **Remove after transfer** 🆕 - opcjonalne usunięcie źródła po potwierdzonym transferze
+- **Multi-select** dla wielu plików/folderów naraz
+- **Per-plikowe progress bary** w czasie rzeczywistym (WebSocket)
+- **Drag & drop upload** lokalnych plików do obu chmur
+- **Podgląd plików** (preview) przed transferem
 
 ### 🔔 Powiadomienia i monitoring
-- Konfigurowalne raporty e-mail po zakończeniu transferu (SMTP) - [zobacz SMTP_CONFIG.md](SMTP_CONFIG.md)
-- Web Push notifications (VAPID) z serwis workerem - [zobacz backend/VAPID_SETUP.md](backend/VAPID_SETUP.md)
-- Panel statystyk z historią ostatnich transferów i agregatami
-- Live backend health monitoring (co 5s)
-- Real-time WebSocket status w nagłówku aplikacji
+- Konfigurowalne raporty **e-mail** po zakończeniu transferu (SMTP) - [SMTP_CONFIG.md](SMTP_CONFIG.md)
+- **Web Push notifications** (VAPID) z service workerem - [VAPID_SETUP.md](backend/VAPID_SETUP.md)
+- Panel **statystyk** z historią ostatnich transferów i agregatami
+- **Live backend health** monitoring (co 5s)
+- **Real-time WebSocket** status w nagłówku aplikacji
+
+### 🔒 HTTPS & SSL
+- **Auto-setup certyfikatu** 🆕 - wizard generujący self-signed cert (mkcert/OpenSSL)
+- **Instrukcje instalacji** per-platform (macOS, Linux, Windows)
+- **USE_HTTPS=true** environment variable dla automatycznego HTTPS
+- **Wsparcie dla localhost** Web Push notifications
+
 ### 🎨 Interfejs użytkownika
-- Nowoczesny responsive UI z CSS Grid
-- Status pills pokazujące stan tokenów i WebSocket status
-- OAuth popup windows z auto-refresh po zamknięciu
-- Error boundary dla React errors
+- **Modern Apple-inspired design** 🆕 - glassmorphism, SF Pro fonts, subtle shadows
+- **Dark mode support** 🆕 - automatyczny przez prefers-color-scheme
+- **Settings Modal** 🆕 - konfiguracja w modern popup z zakładkami (General/OAuth/Email/Push)
+- **SSL Setup Wizard** 🆕 - first-run experience dla HTTPS setup
+- **Responsive UI** z CSS Grid i flexbox
+- **Smooth animations** - fade, slide, shimmer effects
+- **Status badges** pokazujące stan tokenów i WebSocket
 
 ### 🔒 Bezpieczeństwo
 - **AES-256-GCM encryption** dla konfiguracji i tokenów
 - **Scrypt key derivation** z passphrase
 - Wszystkie dane szyfrowane lokalnie (backend/.config.enc, backend/.tokens.enc)
 - CLIENT_SECRET przechowywany encrypted, nigdy nie wysyłany do frontendu
+- **VAPID keys** stored securely (.gitignored)
 
 ### 🧪 Development
 - **TEST_MODE** dla pracy bez prawdziwych API keys
