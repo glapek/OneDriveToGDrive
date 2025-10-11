@@ -9,18 +9,23 @@ app.use(express.json());
 app.use('/auth', authRoutes);
 app.use('/files', fileRoutes);
 
-// Serve frontend static build if present
-const expressStatic = require('express').static;
 const fs = require('fs');
 const path = require('path');
+
+// Health (register before static/catch-all to avoid being overridden)
+app.get('/health', (req, res) => res.json({ ok: true }));
+
+// Serve frontend static build if present
+const expressStatic = require('express').static;
 const distPath = path.join(__dirname, '..', 'frontend', 'dist');
 if (fs.existsSync(distPath)) {
   app.use('/', expressStatic(distPath));
-  app.get('*', (req, res) => res.sendFile(path.join(distPath, 'index.html')));
+  // Only serve index.html for paths that are not API routes
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/auth') || req.path.startsWith('/files') || req.path === '/health') return next();
+    res.sendFile(path.join(distPath, 'index.html'));
+  });
 }
-
-// Health
-app.get('/health', (req, res) => res.json({ ok: true }));
 
 // Load encrypted config if present
 if (process.env.TEST_MODE !== 'true') {
@@ -36,7 +41,16 @@ if (process.env.TEST_MODE !== 'true') {
   console.log('Uruchomiono w trybie TEST_MODE (symulacja).');
 }
 
+console.log('TEST_MODE=', process.env.TEST_MODE);
+
 const PORT = process.env.PORT || 3001;
+// Ensure temp dir exists
+try {
+  const tempDir = require('path').join(__dirname, 'temp');
+  if (!require('fs').existsSync(tempDir)) require('fs').mkdirSync(tempDir, { recursive: true });
+} catch (e) {
+  console.warn('Nie udało się utworzyć temp dir:', e.message);
+}
 app.listen(PORT, () => {
   console.log(`Backend running on port ${PORT}`);
 });

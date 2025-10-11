@@ -55,17 +55,20 @@ function ConfigPanel() {
   };
 
   return (
-    <div>
+    <div className="card">
       <h2>Konfiguracja</h2>
-      <input placeholder="OneDrive CLIENT_ID" value={onedriveClientId} onChange={e => setOnedriveClientId(e.target.value)} />
-      <input placeholder="Google Drive CLIENT_ID" value={gdriveClientId} onChange={e => setGdriveClientId(e.target.value)} />
-      <input placeholder="Passphrase (to encrypt)" type="password" value={passphrase} onChange={e => setPassphrase(e.target.value)} />
-      <div style={{ marginTop: 8 }}>
+      <p className="muted" style={{ marginTop: 0 }}>Podaj identyfikatory aplikacji i zapisz je w zaszyfrowanym pliku lokalnym.</p>
+      <div className="stack" style={{ display: 'grid', gap: '10px', marginTop: '12px' }}>
+        <input placeholder="OneDrive CLIENT_ID" value={onedriveClientId} onChange={e => setOnedriveClientId(e.target.value)} />
+        <input placeholder="Google Drive CLIENT_ID" value={gdriveClientId} onChange={e => setGdriveClientId(e.target.value)} />
+        <input placeholder="Passphrase (służy do szyfrowania)" type="password" value={passphrase} onChange={e => setPassphrase(e.target.value)} />
+      </div>
+      <div className="flex" style={{ flexWrap: 'wrap', gap: '8px', marginTop: '12px' }}>
         <button onClick={handleSave}>Zapisz konfigurację</button>
         <button onClick={handleLoad}>Wczytaj konfigurację</button>
         <button onClick={handleDelete}>Usuń konfigurację</button>
       </div>
-      <div style={{ marginTop: 8 }}>
+      <div className="flex" style={{ flexWrap: 'wrap', gap: '8px', marginTop: '12px' }}>
         <button onClick={handleShowTokens}>Pokaż status tokenów</button>
         <button onClick={handleClearTokens}>Wyczyść tokeny</button>
       </div>

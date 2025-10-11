@@ -6,20 +6,32 @@ const onedrive = require('../services/onedrive');
 const gdrive = require('../services/gdrive');
 
 // Listowanie plików OneDrive
+// Listowanie plików OneDrive
 router.get('/onedrive/list', async (req, res) => {
-  const token = req.query.token;
-  console.log('Token:', token);
-  const files = await onedrive.listFiles(token);
-  console.log('Files:', files);
-  res.json(files);
+	const token = req.query.token;
+	try {
+		const files = await onedrive.listFiles(token);
+		res.json(files);
+	} catch (err) {
+		console.error('onedrive list error', err);
+		res.status(500).json([]);
+	}
 });
 
 // Listowanie plików Google Drive
+// Listowanie plików Google Drive
 router.get('/gdrive/list', async (req, res) => {
-  const token = req.query.token;
-  const files = await gdrive.listFiles(token);
-  res.json(files);
-});const fs = require('fs');
+	const token = req.query.token;
+	try {
+		const files = await gdrive.listFiles(token);
+		res.json(files);
+	} catch (err) {
+		console.error('gdrive list error', err);
+		res.status(500).json([]);
+	}
+});
+
+const fs = require('fs');
 
 // Transfer z OneDrive do Google Drive
 router.post('/onedrive-to-gdrive', async (req, res) => {

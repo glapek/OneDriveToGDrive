@@ -1,11 +1,22 @@
-import React from 'react';
-
-
-import { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 
 function LoginForm() {
   const [onedriveToken, setOnedriveToken] = useState('');
   const [gdriveToken, setGdriveToken] = useState('');
+  const [status, setStatus] = useState({ onedrive: false, gdrive: false });
+
+  useEffect(() => { fetchStatus(); }, []);
+
+  const fetchStatus = async () => {
+    try {
+      const res = await fetch('/auth/tokens');
+      const j = await res.json();
+      setStatus(j);
+    } catch (e) {
+      console.error('fetchStatus error:', e);
+      setStatus({ onedrive: false, gdrive: false });
+    }
+  };
 
   const handleLogin = async (service) => {
     if (service === 'OneDrive OAuth') {
@@ -17,32 +28,52 @@ function LoginForm() {
       const data = await res.json();
       window.open(data.url, '_blank');
     } else if (service === 'OneDrive API') {
-      await fetch('/auth/onedrive/token', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: onedriveToken })
+      const res = await fetch('/auth/onedrive/token', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: onedriveToken })
       });
-      alert('Zalogowano przez API OneDrive');
+      const j = await res.json();
+      if (j.success) { alert('Zalogowano przez API OneDrive'); fetchStatus(); }
     } else if (service === 'Google Drive API') {
-      await fetch('/auth/gdrive/token', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: gdriveToken })
+      const res = await fetch('/auth/gdrive/token', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: gdriveToken })
       });
-      alert('Zalogowano przez API Google Drive');
+      const j = await res.json();
+      if (j.success) { alert('Zalogowano przez API Google Drive'); fetchStatus(); }
     }
   };
 
+  const clearTokens = async () => {
+    await fetch('/auth/tokens/clear', { method: 'POST' });
+    fetchStatus();
+  };
+
   return (
-    <div>
+    <div className="card">
       <h2>Logowanie</h2>
-      <button onClick={() => handleLogin('OneDrive OAuth')}>Zaloguj przez OneDrive OAuth</button>
-      <input placeholder="OneDrive API token" value={onedriveToken} onChange={e => setOnedriveToken(e.target.value)} />
-      <button onClick={() => handleLogin('OneDrive API')}>Zaloguj przez API</button>
-      <br />
-      <button onClick={() => handleLogin('Google Drive OAuth')}>Zaloguj przez Google Drive OAuth</button>
-      <input placeholder="Google Drive API token" value={gdriveToken} onChange={e => setGdriveToken(e.target.value)} />
-      <button onClick={() => handleLogin('Google Drive API')}>Zaloguj przez API</button>
+      <p className="muted">Zaloguj się przez OAuth lub wprowadź token API, aby backend mógł wykonywać operacje.</p>
+      <div className="login-grid">
+        <div className="login-block">
+          <h3>OneDrive</h3>
+          <div className={`status-pill ${status.onedrive ? 'ok' : 'pending'}`}>{status.onedrive ? 'Token zapisany' : 'Token brak'}</div>
+          <div className="login-actions">
+            <button onClick={() => handleLogin('OneDrive OAuth')}>OAuth login</button>
+            <input placeholder="OneDrive API token" value={onedriveToken} onChange={e => setOnedriveToken(e.target.value)} />
+            <button onClick={() => handleLogin('OneDrive API')}>Zapisz token</button>
+          </div>
+        </div>
+        <div className="login-block">
+          <h3>Google Drive</h3>
+          <div className={`status-pill ${status.gdrive ? 'ok' : 'pending'}`}>{status.gdrive ? 'Token zapisany' : 'Token brak'}</div>
+          <div className="login-actions">
+            <button onClick={() => handleLogin('Google Drive OAuth')}>OAuth login</button>
+            <input placeholder="Google Drive API token" value={gdriveToken} onChange={e => setGdriveToken(e.target.value)} />
+            <button onClick={() => handleLogin('Google Drive API')}>Zapisz token</button>
+          </div>
+        </div>
+      </div>
+      <div className="flex" style={{ marginTop: '16px', justifyContent: 'flex-end', gap: '8px' }}>
+        <button onClick={clearTokens}>Wyczyść tokeny</button>
+      </div>
     </div>
   );
 }
