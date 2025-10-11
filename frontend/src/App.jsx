@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import './styles-modern.css';
 import LoginForm from './components/LoginForm';
 import FileList from './components/FileList';
@@ -10,6 +10,7 @@ import StatisticsPanel from './components/StatisticsPanel';
 import PreviewModal from './components/PreviewModal';
 import SSLSetupWizard from './components/SSLSetupWizard';
 import SettingsModal from './components/SettingsModal';
+import GlobalProgressBar from './components/GlobalProgressBar';
 
 const STORAGE_KEY = 'bridge-client-id';
 
@@ -212,11 +213,56 @@ function App() {
     }
   }, []);
 
+  // Oblicz globalne statystyki transferu
+  const globalStats = useMemo(() => {
+    const entries = Object.values(progressMap);
+    if (entries.length === 0) {
+      return {
+        totalFiles: 0,
+        completedFiles: 0,
+        currentFile: null,
+        currentProgress: 0,
+        currentSpeed: 0,
+        avgSpeed: 0,
+        totalSize: 0,
+        transferredSize: 0
+      };
+    }
+
+    const completed = entries.filter(e => e.stage === 'done' || e.stage === 'error').length;
+    const active = entries.find(e => e.stage && e.stage !== 'done' && e.stage !== 'error' && e.stage !== 'queued');
+    
+    const totalSize = entries.reduce((sum, e) => sum + (e.size || 0), 0);
+    const transferredSize = entries.reduce((sum, e) => {
+      if (e.stage === 'done') return sum + (e.size || 0);
+      return sum + (e.transferred || 0);
+    }, 0);
+
+    const speeds = entries.filter(e => e.avgSpeed > 0).map(e => e.avgSpeed);
+    const avgSpeed = speeds.length > 0 ? speeds.reduce((a, b) => a + b, 0) / speeds.length : 0;
+
+    return {
+      totalFiles: entries.length,
+      completedFiles: completed,
+      currentFile: active?.fileName || null,
+      currentProgress: active?.progress || 0,
+      currentSpeed: active?.speed || 0,
+      avgSpeed,
+      totalSize,
+      transferredSize
+    };
+  }, [progressMap]);
+
   return (
     <div className="app-shell">
       <ThemeToggle />
 
-      <header className="header">
+      {/* Global Progress Bar */}
+      {globalStats.totalFiles > 0 && (
+        <GlobalProgressBar {...globalStats} />
+      )}
+
+      <header className="header">`
         <div className="header-content">
           <div>
             <h1>OneDrive ↔ Google Drive Bridge</h1>

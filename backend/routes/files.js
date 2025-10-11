@@ -245,38 +245,115 @@ async function handleTransfer({
 	// File transfer
 	async function transferFile(fId, fName, fSize, targetParentId) {
 		let tempPath = null;
+		const startTime = Date.now();
+		let bytesTransferred = 0;
+		let lastProgressTime = startTime;
+		let lastBytesTransferred = 0;
+		
 		try {
-			emitProgress(clientId, { fileId: fId, fileName: fName, direction, stage: 'start', progress: 5 });
+			emitProgress(clientId, { 
+				fileId: fId, 
+				fileName: fName, 
+				direction, 
+				stage: 'start', 
+				progress: 5,
+				size: fSize,
+				transferred: 0,
+				speed: 0
+			});
 			
 			const finalName = getTimestampedName(fName);
 			
 			if (method === 'stream') {
-				emitProgress(clientId, { fileId: fId, fileName: fName, direction, stage: 'download', progress: 25 });
 				const stream = await downloadStreamFn(fId, sourceToken);
 				tempPath = path.join(uploadDir, `${fId}-${Date.now()}.tmp`);
 				const writeStream = fs.createWriteStream(tempPath);
+				
+				// Track progress
+				stream.on('data', (chunk) => {
+					bytesTransferred += chunk.length;
+					const now = Date.now();
+					const elapsed = (now - lastProgressTime) / 1000; // seconds
+					
+					// Emit progress every 500ms
+					if (elapsed >= 0.5) {
+						const bytesSinceLast = bytesTransferred - lastBytesTransferred;
+						const currentSpeed = bytesSinceLast / elapsed; // bytes/sec
+						const avgSpeed = bytesTransferred / ((now - startTime) / 1000);
+						const progressPercent = fSize > 0 ? Math.min(95, (bytesTransferred / fSize) * 100) : 50;
+						
+						emitProgress(clientId, { 
+							fileId: fId, 
+							fileName: fName, 
+							direction, 
+							stage: 'downloading', 
+							progress: progressPercent,
+							size: fSize,
+							transferred: bytesTransferred,
+							speed: currentSpeed,
+							avgSpeed: avgSpeed,
+							eta: currentSpeed > 0 ? (fSize - bytesTransferred) / currentSpeed : 0
+						});
+						
+						lastProgressTime = now;
+						lastBytesTransferred = bytesTransferred;
+					}
+				});
+				
 				await new Promise((resolve, reject) => {
 					stream.pipe(writeStream);
 					stream.on('end', resolve);
 					stream.on('error', reject);
+					writeStream.on('error', reject);
 				});
-				emitProgress(clientId, { fileId: fId, fileName: fName, direction, stage: 'downloaded', progress: 50 });
+				
+				emitProgress(clientId, { 
+					fileId: fId, 
+					fileName: fName, 
+					direction, 
+					stage: 'downloaded', 
+					progress: 95,
+					size: fSize,
+					transferred: bytesTransferred,
+					speed: 0
+				});
+				
 				await uploadFn(tempPath, targetToken, targetParentId, finalName);
-				emitProgress(clientId, { fileId: fId, fileName: fName, direction, stage: 'uploaded', progress: 90 });
+				emitProgress(clientId, { fileId: fId, fileName: fName, direction, stage: 'uploaded', progress: 99 });
 			} else {
-				emitProgress(clientId, { fileId: fId, fileName: fName, direction, stage: 'download', progress: 25 });
+				emitProgress(clientId, { fileId: fId, fileName: fName, direction, stage: 'download', progress: 25, size: fSize });
 				tempPath = await downloadTempFn(fId, sourceToken);
-				emitProgress(clientId, { fileId: fId, fileName: fName, direction, stage: 'downloaded', progress: 50 });
+				emitProgress(clientId, { fileId: fId, fileName: fName, direction, stage: 'downloaded', progress: 50, size: fSize });
 				await uploadFn(tempPath, targetToken, targetParentId, finalName);
-				emitProgress(clientId, { fileId: fId, fileName: fName, direction, stage: 'uploaded', progress: 90 });
+				emitProgress(clientId, { fileId: fId, fileName: fName, direction, stage: 'uploaded', progress: 90, size: fSize });
 			}
 			
-			emitProgress(clientId, { fileId: fId, fileName: fName, direction, stage: 'done', progress: 100 });
+			const totalTime = (Date.now() - startTime) / 1000;
+			const finalSpeed = fSize / totalTime;
+			
+			emitProgress(clientId, { 
+				fileId: fId, 
+				fileName: fName, 
+				direction, 
+				stage: 'done', 
+				progress: 100,
+				size: fSize,
+				transferred: fSize,
+				speed: 0,
+				avgSpeed: finalSpeed,
+				duration: totalTime
+			});
 			
 			// Delete source file if requested
 			if (removeAfterTransfer && deleteItemFn) {
 				await deleteItemFn(fId, sourceToken);
-				emitProgress(clientId, { fileId: fId, fileName: fName, direction, stage: 'source-deleted', progress: 100 });
+				emitProgress(clientId, { 
+					fileId: fId, 
+					fileName: fName, 
+					direction, 
+					stage: 'source-deleted', 
+					progress: 100 
+				});
 			}
 			
 			stats.recordTransfer({ id: fId, name: fName || fId, size: fSize, success: true, elapsedMs: Date.now() - start, direction });

@@ -3,6 +3,19 @@ import PropTypes from 'prop-types';
 import TransferOptions from './TransferOptions';
 import FolderPickerModal from './FolderPickerModal';
 
+function formatBytes(bytes) {
+  if (bytes === 0) return '0 B';
+  const k = 1024;
+  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+function formatSpeed(bytesPerSec) {
+  if (bytesPerSec === 0) return '--';
+  return formatBytes(bytesPerSec) + '/s';
+}
+
 function TransferPanel({ selectedFiles = [], clientId, progressMap = {}, onTransferStart, onSummarySent }) {
   const [direction, setDirection] = useState('onedrive-to-gdrive');
   const [method, setMethod] = useState('stream');
@@ -32,7 +45,11 @@ function TransferPanel({ selectedFiles = [], clientId, progressMap = {}, onTrans
         file,
         percent: event?.progress ?? 0,
         stage: event?.stage || 'queued',
-        error: event?.error || null
+        error: event?.error || null,
+        speed: event?.speed || 0,
+        avgSpeed: event?.avgSpeed || 0,
+        transferred: event?.transferred || 0,
+        size: event?.size || file.size || 0
       };
     })
   ), [filesToTransfer, progressMap, direction]);
@@ -184,11 +201,25 @@ function TransferPanel({ selectedFiles = [], clientId, progressMap = {}, onTrans
           <div className="progress-section">
             <h4>Postęp transferu</h4>
             <div className="progress-list">
-              {progressEntries.map(({ file, percent, stage, error }) => (
+              {progressEntries.map(({ file, percent, stage, error, speed, avgSpeed, transferred, size }) => (
                 <div key={file.id} className="progress-item">
                   <div className="progress-info">
                     <span className="file-name">{file.name}</span>
-                    <span className="file-size">{file.size ? `${(file.size / 1024 / 1024).toFixed(1)} MB` : file.folder ? 'folder' : ''}</span>
+                    <div style={{ display: 'flex', gap: '12px', fontSize: '12px' }}>
+                      <span className="file-size">
+                        {size ? `${formatBytes(transferred)} / ${formatBytes(size)}` : file.folder ? 'folder' : ''}
+                      </span>
+                      {speed > 0 && (
+                        <span style={{ color: '#00ff00', fontWeight: '600' }}>
+                          ⚡ {formatSpeed(speed)}
+                        </span>
+                      )}
+                      {avgSpeed > 0 && stage === 'done' && (
+                        <span style={{ color: '#0af' }}>
+                          📊 Średnia: {formatSpeed(avgSpeed)}
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <div className="progress-bar">
                     <div className={`progress-fill ${error ? 'error' : ''}`} style={{ width: `${percent}%` }} />
