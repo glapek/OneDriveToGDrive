@@ -14,20 +14,23 @@ Aplikacja webowa do transferu plików pomiędzy OneDrive Personal a Google Drive
 - HTTPS / OAuth: `USE_HTTPS=true` is fully supported; redirect URIs are now generated from the running protocol/port. If you run under HTTPS, make sure your registered redirect URIs in Azure/Google are `https://localhost:3001/auth/onedrive/callback` and `https://localhost:3001/auth/gdrive/callback` (or your domain).
 - Dev start helper: a robust launcher script may be available at `/Users/dg/Desktop/start.sh` to start the backend with HTTPS by default, rotate logs and manage the process lifecycle.
 
-## �📚 Dokumentacja
+## 🀽� Dokumentacja
 
 ### Setup & Quick Start
+
 - **[QUICK_REFERENCE.md](QUICK_REFERENCE.md)** - ⚡ Szybki przewodnik (komendy, konfiguracja, troubleshooting)
 - **[SETUP_COMPLETE.md](SETUP_COMPLETE.md)** - Podsumowanie wykonanych kroków
 - **[UPDATE_SUMMARY.md](UPDATE_SUMMARY.md)** - 🚀 **NOWE** - Podsumowanie ostatnich zmian
 - **[FRONTEND_INTEGRATION_GUIDE.md](FRONTEND_INTEGRATION_GUIDE.md)** - 🎯 **NOWE** - Instrukcja integracji frontendu
 
 ### Testing & Configuration
+
 - **[TESTING.md](TESTING.md)** - Kompleksowa instrukcja testowania i konfiguracji
 - **[SMTP_CONFIG.md](SMTP_CONFIG.md)** - Przykłady konfiguracji SMTP dla różnych dostawców
 - **[backend/VAPID_SETUP.md](backend/VAPID_SETUP.md)** - Setup Web Push notifications
 
 ### Development
+
 - **[API_REFERENCE.md](API_REFERENCE.md)** - 📖 **NOWE** - Dokumentacja API endpointów
 - **[STYLE_MIGRATION_GUIDE.md](STYLE_MIGRATION_GUIDE.md)** - 🎨 **NOWE** - Przewodnik migracji stylów
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** - Zasady kontrybuowania
@@ -36,12 +39,14 @@ Aplikacja webowa do transferu plików pomiędzy OneDrive Personal a Google Drive
 ## Funkcje
 
 ### 🔐 Autoryzacja
+
 - **Pełny OAuth 2.0 flow** z code→token exchange i refresh tokens
 - **API token login** dla szybkich testów (bez OAuth)
 - **Encrypted token storage** (AES-256-GCM) - tokeny persistent po restarcie
 - **Automatyczny token refresh** gdy access token wygasa
 
 ### 📁 Operacje na plikach
+
 - **Listowanie plików i folderów** z obu usług z nawigacją breadcrumbs
 - **Rekursywny transfer folderów** 🆕 - całe struktury katalogów z zachowaniem hierarchii
 - **Wybór folderu docelowego** 🆕 - transfer do wybranego katalogu
@@ -53,6 +58,7 @@ Aplikacja webowa do transferu plików pomiędzy OneDrive Personal a Google Drive
 - **Podgląd plików** (preview) przed transferem
 
 ### 🔔 Powiadomienia i monitoring
+
 - Konfigurowalne raporty **e-mail** po zakończeniu transferu (SMTP) - [SMTP_CONFIG.md](SMTP_CONFIG.md)
 - **Web Push notifications** (VAPID) z service workerem - [VAPID_SETUP.md](backend/VAPID_SETUP.md)
 - Panel **statystyk** z historią ostatnich transferów i agregatami
@@ -60,12 +66,14 @@ Aplikacja webowa do transferu plików pomiędzy OneDrive Personal a Google Drive
 - **Real-time WebSocket** status w nagłówku aplikacji
 
 ### 🔒 HTTPS & SSL
+
 - **Auto-setup certyfikatu** 🆕 - wizard generujący self-signed cert (mkcert/OpenSSL)
 - **Instrukcje instalacji** per-platform (macOS, Linux, Windows)
 - **USE_HTTPS=true** environment variable dla automatycznego HTTPS
 - **Wsparcie dla localhost** Web Push notifications
 
 ### 🎨 Interfejs użytkownika
+
 - **Modern Apple-inspired design** 🆕 - glassmorphism, SF Pro fonts, subtle shadows
 - **Dark mode support** 🆕 - automatyczny przez prefers-color-scheme
 - **Settings Modal** 🆕 - konfiguracja w modern popup z zakładkami (General/OAuth/Email/Push)
@@ -75,6 +83,7 @@ Aplikacja webowa do transferu plików pomiędzy OneDrive Personal a Google Drive
 - **Status badges** pokazujące stan tokenów i WebSocket
 
 ### 🔒 Bezpieczeństwo
+
 - **AES-256-GCM encryption** dla konfiguracji i tokenów
 - **Scrypt key derivation** z passphrase
 - Wszystkie dane szyfrowane lokalnie (backend/.config.enc, backend/.tokens.enc)
@@ -82,6 +91,7 @@ Aplikacja webowa do transferu plików pomiędzy OneDrive Personal a Google Drive
 - **VAPID keys** stored securely (.gitignored)
 
 ### 🧪 Development
+
 - **TEST_MODE** dla pracy bez prawdziwych API keys
 - Mock responses dla wszystkich operacji API
 - Comprehensive test suite (API, integration, token storage)
@@ -96,6 +106,7 @@ Aplikacja webowa do transferu plików pomiędzy OneDrive Personal a Google Drive
 ```
 
 Skrypt automatycznie:
+
 - Zainstaluje wszystkie zależności (backend + frontend)
 - Wygeneruje klucze VAPID dla Web Push
 - Zbuduje frontend
@@ -133,21 +144,24 @@ Otwórz http://localhost:5173 — aplikacja będzie działać z mock danymi (nie
 
 1. **Uzyskaj CLIENT_IDs** (zobacz sekcję poniżej)
 2. **Uruchom backend:**
+
    ```bash
    node backend/index.js
    ```
 3. **Zbuduj i serwuj frontend:**
+
    ```bash
    npm run build:frontend
    # Frontend będzie dostępny na http://localhost:3001
    ```
 4. **W UI ConfigPanel:**
+
    - Wpisz OneDrive CLIENT_ID
    - Wpisz Google Drive CLIENT_ID
    - Ustaw passphrase (do szyfrowania)
    - Kliknij "Zapisz konfigurację"
-
 5. **Zaloguj się przez OAuth:**
+
    - Kliknij "OAuth login" dla OneDrive
    - Kliknij "OAuth login" dla Google Drive
    - Autoryzuj aplikację w oknie popup
@@ -158,24 +172,25 @@ Otwórz http://localhost:5173 — aplikacja będzie działać z mock danymi (nie
 ### OneDrive (Microsoft Azure AD)
 
 1. **Przejdź do Azure Portal:**
+
    - https://portal.azure.com
    - Zaloguj się kontem Microsoft
-
 2. **Zarejestruj aplikację:**
+
    - Szukaj "Azure Active Directory" → "App registrations"
    - Kliknij "+ New registration"
    - **Name:** OneDrive Transfer App (dowolna nazwa)
    - **Supported account types:** "Accounts in any organizational directory and personal Microsoft accounts"
-   - **Redirect URI:** 
+   - **Redirect URI:**
      - Platform: Web
      - URI: `http://localhost:3001/auth/onedrive/callback`
    - Kliknij "Register"
-
 3. **Zapisz CLIENT_ID:**
+
    - Na stronie Overview aplikacji skopiuj **Application (client) ID**
    - To jest Twój OneDrive CLIENT_ID
-
 4. **Ustaw uprawnienia:**
+
    - Lewe menu → "API permissions"
    - Kliknij "+ Add a permission"
    - Wybierz "Microsoft Graph"
@@ -186,8 +201,8 @@ Otwórz http://localhost:5173 — aplikacja będzie działać z mock danymi (nie
      - `offline_access` (dla refresh tokens)
    - Kliknij "Add permissions"
    - **WAŻNE:** Kliknij "Grant admin consent" (jeśli masz uprawnienia)
-
 5. **(Wymagane dla OAuth) Client Secret:**
+
    - Lewe menu → "Certificates & secrets"
    - Kliknij "+ New client secret"
    - Opisz (np. "OAuth Secret") i ustaw ważność (np. 24 miesiące)
@@ -199,22 +214,23 @@ Otwórz http://localhost:5173 — aplikacja będzie działać z mock danymi (nie
 ### Google Drive (Google Cloud Console)
 
 1. **Przejdź do Google Cloud Console:**
+
    - https://console.cloud.google.com
    - Zaloguj się kontem Google
-
 2. **Utwórz nowy projekt:**
+
    - Kliknij dropdown projektu (górny lewy róg)
    - Kliknij "NEW PROJECT"
    - **Project name:** OneDrive-GDrive-Transfer
    - Kliknij "CREATE"
    - Poczekaj ~30s, przełącz się na nowy projekt
-
 3. **Włącz Google Drive API:**
+
    - Menu (☰) → "APIs & Services" → "Library"
    - Szukaj "Google Drive API"
    - Kliknij na wynik i kliknij "ENABLE"
-
 4. **Utwórz OAuth Consent Screen:**
+
    - Menu → "APIs & Services" → "OAuth consent screen"
    - **User Type:** External (dla kont osobistych)
    - Kliknij "CREATE"
@@ -227,8 +243,8 @@ Otwórz http://localhost:5173 — aplikacja będzie działać z mock danymi (nie
      - Kliknij "UPDATE" → "SAVE AND CONTINUE"
    - **Test users:** (jeśli app nie published) Dodaj swój email
    - Kliknij "SAVE AND CONTINUE" → "BACK TO DASHBOARD"
-
 5. **Utwórz credentials:**
+
    - Menu → "APIs & Services" → "Credentials"
    - Kliknij "+ CREATE CREDENTIALS" → "OAuth client ID"
    - **Application type:** Web application
@@ -236,8 +252,8 @@ Otwórz http://localhost:5173 — aplikacja będzie działać z mock danymi (nie
    - **Authorized redirect URIs:** Kliknij "+ ADD URI"
      - `http://localhost:3001/auth/gdrive/callback`
    - Kliknij "CREATE"
-
 6. **Zapisz CLIENT_ID i CLIENT_SECRET:**
+
    - Popup pokaże **Your Client ID** i **Your Client Secret**
    - Skopiuj **Client ID** — to Twój Google Drive CLIENT_ID
    - Skopiuj **Client secret** — potrzebny do pełnego OAuth flow
@@ -248,6 +264,7 @@ Otwórz http://localhost:5173 — aplikacja będzie działać z mock danymi (nie
 ### Encrypted Storage
 
 Aplikacja używa **AES-256-GCM encryption** z scrypt key derivation do bezpiecznego przechowywania:
+
 - **Konfiguracji (CLIENT_IDs):** plik `backend/.config.enc`
 - **Tokenów dostępowych:** plik `backend/.tokens.enc`
 
@@ -255,26 +272,27 @@ Oba pliki są szyfrowane tym samym passphrase, które definiujesz w zakładce **
 
 ### Workflow
 
-1. **Zapisz konfigurację:** 
+1. **Zapisz konfigurację:**
+
    - Kliknij przycisk **⚙️ Settings** w nagłówku, ustaw passphrase w zakładce *General* i wprowadź identyfikatory w zakładce *OAuth*
    - Po kliknięciu **Save Settings** konfiguracja zostanie zaszyfrowana i zapisana w `backend/.config.enc`
    - Ten sam passphrase będzie używany do szyfrowania tokenów
-
 2. **Zaloguj się przez OAuth lub API token:**
+
    - Kliknij "OAuth login" (pełny OAuth flow z refresh tokens)
    - LUB wpisz API token ręcznie (dla demo/testów)
    - Tokeny zostaną zaszyfrowane i zapisane w `backend/.tokens.enc`
-
 3. **Tokeny są persistent:**
+
    - Po restarcie aplikacji tokeny są automatycznie ładowane z encrypted storage
    - Usługa sprawdza najpierw token podany w request, potem ładuje z storage
    - Tokeny wygasają zgodnie z `expires_at` (sprawdzane przez `isTokenExpired()`)
-
 4. **Usuń konfigurację:**
+
    - Użyj `POST /auth/config/delete`, aby usunąć zaszyfrowaną konfigurację (również czyści tokeny)
    - Użyj `POST /auth/tokens/clear`, aby usunąć tylko tokeny
-
 5. **Status tokenów:**
+
    - Panel **Connections** pokazuje badge dla OneDrive/Google i przycisk `🔄 Refresh`
    - Możesz również wywołać `GET /auth/tokens`
    - HealthPanel odświeża status backendu i tokenów co 5s
@@ -405,7 +423,7 @@ Uruchom: `docker-compose up -d`
 server {
     listen 80;
     server_name yourdomain.com;
-    
+  
     # Redirect to HTTPS
     return 301 https://$host$request_uri;
 }
@@ -413,10 +431,10 @@ server {
 server {
     listen 443 ssl http2;
     server_name yourdomain.com;
-    
+  
     ssl_certificate /path/to/fullchain.pem;
     ssl_certificate_key /path/to/privkey.pem;
-    
+  
     location / {
         proxy_pass http://localhost:3001;
         proxy_http_version 1.1;
@@ -454,6 +472,7 @@ WantedBy=multi-user.target
 ```
 
 Uruchom:
+
 ```bash
 sudo systemctl daemon-reload
 sudo systemctl enable onedrive-gdrive
@@ -464,6 +483,7 @@ sudo systemctl status onedrive-gdrive
 ## Bezpieczeństwo
 
 ⚠️ **Uwaga:** Ta aplikacja używa lokalnego encrypted storage (AES-256-GCM) z passphrase. Dla produkcji rozważ:
+
 - Użycie dedykowanego secret managera (HashiCorp Vault, AWS Secrets Manager)
 - HTTPS dla OAuth redirects (WYMAGANE w produkcji)
 - Secure HttpOnly cookies dla tokenów
@@ -474,22 +494,26 @@ sudo systemctl status onedrive-gdrive
 ## Troubleshooting
 
 **Frontend pokazuje pustą stronę:**
+
 - Sprawdź Console (F12) w przeglądarce
 - Upewnij się że backend działa: `curl http://localhost:3001/health`
 - Upewnij się że Vite proxy działa: sprawdź `frontend/vite.config.js`
 
 **OAuth redirect nie działa:**
+
 - Sprawdź czy redirect URI w Azure AD / Google Console dokładnie pasuje do `http://localhost:3001/auth/{service}/callback` (lub HTTPS w produkcji)
 - Upewnij się że CLIENT_ID i CLIENT_SECRET są poprawnie zapisane w ConfigPanel
 - Sprawdź logi backendu: `docker logs onedrive-gdrive` lub `journalctl -u onedrive-gdrive -f`
 
 **Transfer plików kończy się błędem:**
+
 - Upewnij się że tokeny są zapisane (kliknij "Pokaż status tokenów")
 - Sprawdź uprawnienia API (OneDrive: Files.ReadWrite, Google: drive scope)
 - Zobacz logi backendu i Network tab w DevTools
 - Upewnij się że `backend/temp` jest writable
 
 **Docker container nie startuje:**
+
 - Sprawdź logi: `docker logs onedrive-gdrive`
 - Upewnij się że volumes są poprawnie zmapowane
 - Sprawdź czy port 3001 nie jest zajęty: `lsof -i:3001`
@@ -497,14 +521,15 @@ sudo systemctl status onedrive-gdrive
 ## Rozwój dalszy
 
 ### Planowane funkcje
-- 📧 Email notifications dla zakończonych transferów (nodemailer)
-- 🔔 Push notifications (Web Push API)
+
+- 📧 Email notifications dla zakończonych transferów (nodemailer) - DONE
+- 🔔 Push notifications (Web Push API) - DONE
 - 📊 Statistics panel z metrics (total transfers, success rate, avg speed)
-- 🖼️ File preview dla images/videos/documents
-- 📁 Folder tree navigation z breadcrumbs
+- 🖼️ File preview dla images/videos/documents - DONE
+- 📁 Folder tree navigation z breadcrumbs - DONE
 - ⬆️ Drag & drop upload
-- ⚡ Per-file progress bars (WebSocket/SSE)
-- 👤 User settings panel (SMTP config, notification preferences)
+- ⚡ Per-file progress bars (WebSocket/SSE) - DONE
+- 👤 User settings panel (SMTP config, notification preferences) - DONE
 
 Chcesz pomóc? Pull requests są mile widziane! 🚀
 
@@ -514,5 +539,5 @@ MIT
 
 ---
 
-**Autor:** glapek  
+**Autor:** glapek
 **Repo:** [github.com/glapek/OneDriveToGDrive](https://github.com/glapek/OneDriveToGDrive)
