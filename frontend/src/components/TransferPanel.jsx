@@ -9,8 +9,8 @@ function TransferPanel({ selectedFiles = [] }) {
 
   const handleTransfer = async () => {
     if (!selectedFiles || selectedFiles.length === 0) return alert('Brak zaznaczonych plików');
-    const onedriveToken = prompt('Podaj token OneDrive');
-    const gdriveToken = prompt('Podaj token Google Drive');
+    const onedriveToken = prompt('Podaj token OneDrive', 'test');
+    const gdriveToken = prompt('Podaj token Google Drive', 'test');
     let successes = 0;
     setRunning(true);
     setProgress({ done: 0, total: selectedFiles.length });
@@ -58,3 +58,8 @@ function TransferPanel({ selectedFiles = [] }) {
 }
 
 export default TransferPanel;
+
+import PropTypes from 'prop-types';
+TransferPanel.propTypes = {
+  selectedFiles: PropTypes.array,
+};

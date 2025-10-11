@@ -1,37 +1,440 @@
 # OneDrive ↔ Google Drive Transfer
 
-Aplikacja webowa do transferu plików pomiędzy OneDrive Personal a Google Drive.
-
-## Instalacja
-
-1. `npm install`
-2. `npm run start` (backend na porcie 3001)
-3. `npm run dev` (frontend na porcie 5173)
+Aplikacja webowa do transferu plików pomiędzy OneDrive Personal a Google Drive z pełnym OAuth 2.0 flow i encrypted storage.
 
 ## Funkcje
-- Logowanie do OneDrive i Google Drive (OAuth oraz przez API token)
-- Listowanie plików i katalogów
+
+### 🔐 Autoryzacja
+- **Pełny OAuth 2.0 flow** z code→token exchange i refresh tokens
+- **API token login** dla szybkich testów (bez OAuth)
+- **Encrypted token storage** (AES-256-GCM) - tokeny persistent po restarcie
+- **Automatyczny token refresh** gdy access token wygasa
+
+### 📁 Operacje na plikach
+- Listowanie plików i katalogów z obu usług
+- Multi-select dla wielu plików naraz
 - Transfer plików pomiędzy usługami (stream lub lokalny temp z czyszczeniem)
-- UI do obsługi wszystkich powyższych funkcji
+- Progress tracking podczas transferu
 
-## Użycie
-1. Otwórz http://localhost:5173
-2. Zaloguj się do obu usług (OAuth lub API token)
-3. Wybierz pliki do transferu
-4. Wybierz kierunek i metodę transferu
-5. Uruchom transfer
+### 🎨 Interfejs użytkownika
+- Nowoczesny responsive UI z CSS Grid
+- Live backend health monitoring (co 5s)
+- Status pills pokazujące stan tokenów
+- OAuth popup windows z auto-refresh po zamknięciu
+- Error boundary dla React errors
 
-## Konfiguracja API
-- Dla OneDrive: zarejestruj aplikację w Azure AD, ustaw CLIENT_ID w onedrive.js
-- Dla Google Drive: zarejestruj aplikację w Google Cloud Console, ustaw CLIENT_ID w gdrive.js
- - Dla OneDrive: zarejestruj aplikację w Azure AD i wprowadź CLIENT_ID w UI ConfigPanel
- - Dla Google Drive: zarejestruj aplikację w Google Cloud Console i wprowadź CLIENT_ID w UI ConfigPanel
+### 🔒 Bezpieczeństwo
+- **AES-256-GCM encryption** dla konfiguracji i tokenów
+- **Scrypt key derivation** z passphrase
+- Wszystkie dane szyfrowane lokalnie (backend/.config.enc, backend/.tokens.enc)
+- CLIENT_SECRET przechowywany encrypted, nigdy nie wysyłany do frontendu
 
-Konfiguracja i tokeny
-- Zapisz CLIENT_IDs i passphrase w `ConfigPanel` w UI. Dane są szyfrowane i zapisywane na dysku aplikacji.
-- Usuń konfigurację z UI przez przycisk "Usuń konfigurację".
-- Możesz sprawdzić czy API tokeny zostały zapisane (po zalogowaniu przez API token) przyciskiem "Pokaż status tokenów".
+### 🧪 Development
+- **TEST_MODE** dla pracy bez prawdziwych API keys
+- Mock responses dla wszystkich operacji API
+- Comprehensive test suite (API, integration, token storage)
+- CI/CD ready z GitHub Actions i Docker
 
-Testy
-- Uruchom serwer w trybie symulacji: `TEST_MODE=true npm run start`
-- Uruchom automatyczne testy API: `npm run test:api` (symulacja listowania i transferu)
+## Quick Start
+
+### Instalacja
+
+```bash
+# Root dependencies
+npm install
+
+# Frontend dependencies
+cd frontend && npm install && cd ..
+```
+
+### Tryb developerski (TEST_MODE)
+
+```bash
+# Terminal 1: Backend z symulacją
+TEST_MODE=true node backend/index.js
+
+# Terminal 2: Frontend dev server
+cd frontend && npm run dev
+```
+
+Otwórz http://localhost:5173 — aplikacja będzie działać z mock danymi (nie potrzeba CLIENT_IDs).
+
+### Tryb produkcyjny (prawdziwe API)
+
+1. **Uzyskaj CLIENT_IDs** (zobacz sekcję poniżej)
+2. **Uruchom backend:**
+   ```bash
+   node backend/index.js
+   ```
+3. **Zbuduj i serwuj frontend:**
+   ```bash
+   npm run build:frontend
+   # Frontend będzie dostępny na http://localhost:3001
+   ```
+4. **W UI ConfigPanel:**
+   - Wpisz OneDrive CLIENT_ID
+   - Wpisz Google Drive CLIENT_ID
+   - Ustaw passphrase (do szyfrowania)
+   - Kliknij "Zapisz konfigurację"
+
+5. **Zaloguj się przez OAuth:**
+   - Kliknij "OAuth login" dla OneDrive
+   - Kliknij "OAuth login" dla Google Drive
+   - Autoryzuj aplikację w oknie popup
+   - Tokeny zostaną zapisane automatycznie
+
+## Jak uzyskać CLIENT_IDs
+
+### OneDrive (Microsoft Azure AD)
+
+1. **Przejdź do Azure Portal:**
+   - https://portal.azure.com
+   - Zaloguj się kontem Microsoft
+
+2. **Zarejestruj aplikację:**
+   - Szukaj "Azure Active Directory" → "App registrations"
+   - Kliknij "+ New registration"
+   - **Name:** OneDrive Transfer App (dowolna nazwa)
+   - **Supported account types:** "Accounts in any organizational directory and personal Microsoft accounts"
+   - **Redirect URI:** 
+     - Platform: Web
+     - URI: `http://localhost:3001/auth/onedrive/callback`
+   - Kliknij "Register"
+
+3. **Zapisz CLIENT_ID:**
+   - Na stronie Overview aplikacji skopiuj **Application (client) ID**
+   - To jest Twój OneDrive CLIENT_ID
+
+4. **Ustaw uprawnienia:**
+   - Lewe menu → "API permissions"
+   - Kliknij "+ Add a permission"
+   - Wybierz "Microsoft Graph"
+   - Wybierz "Delegated permissions"
+   - Zaznacz:
+     - `Files.ReadWrite`
+     - `Files.ReadWrite.All`
+     - `offline_access` (dla refresh tokens)
+   - Kliknij "Add permissions"
+   - **WAŻNE:** Kliknij "Grant admin consent" (jeśli masz uprawnienia)
+
+5. **(Wymagane dla OAuth) Client Secret:**
+   - Lewe menu → "Certificates & secrets"
+   - Kliknij "+ New client secret"
+   - Opisz (np. "OAuth Secret") i ustaw ważność (np. 24 miesiące)
+   - Zapisz **Value** — to Twój CLIENT_SECRET
+   - **WAŻNE:** Skopiuj teraz, nie będzie widoczny później!
+   - CLIENT_SECRET jest wymagany do pełnego OAuth flow (code→token exchange)
+   - Zapisz w ConfigPanel razem z CLIENT_ID, lub ustaw w env var `ONEDRIVE_CLIENT_SECRET`
+
+### Google Drive (Google Cloud Console)
+
+1. **Przejdź do Google Cloud Console:**
+   - https://console.cloud.google.com
+   - Zaloguj się kontem Google
+
+2. **Utwórz nowy projekt:**
+   - Kliknij dropdown projektu (górny lewy róg)
+   - Kliknij "NEW PROJECT"
+   - **Project name:** OneDrive-GDrive-Transfer
+   - Kliknij "CREATE"
+   - Poczekaj ~30s, przełącz się na nowy projekt
+
+3. **Włącz Google Drive API:**
+   - Menu (☰) → "APIs & Services" → "Library"
+   - Szukaj "Google Drive API"
+   - Kliknij na wynik i kliknij "ENABLE"
+
+4. **Utwórz OAuth Consent Screen:**
+   - Menu → "APIs & Services" → "OAuth consent screen"
+   - **User Type:** External (dla kont osobistych)
+   - Kliknij "CREATE"
+   - **App name:** OneDrive to GDrive Transfer
+   - **User support email:** Twój email
+   - **Developer contact:** Twój email
+   - Kliknij "SAVE AND CONTINUE"
+   - **Scopes:** Kliknij "ADD OR REMOVE SCOPES"
+     - Zaznacz: `https://www.googleapis.com/auth/drive`
+     - Kliknij "UPDATE" → "SAVE AND CONTINUE"
+   - **Test users:** (jeśli app nie published) Dodaj swój email
+   - Kliknij "SAVE AND CONTINUE" → "BACK TO DASHBOARD"
+
+5. **Utwórz credentials:**
+   - Menu → "APIs & Services" → "Credentials"
+   - Kliknij "+ CREATE CREDENTIALS" → "OAuth client ID"
+   - **Application type:** Web application
+   - **Name:** OneDrive GDrive Web Client
+   - **Authorized redirect URIs:** Kliknij "+ ADD URI"
+     - `http://localhost:3001/auth/gdrive/callback`
+   - Kliknij "CREATE"
+
+6. **Zapisz CLIENT_ID i CLIENT_SECRET:**
+   - Popup pokaże **Your Client ID** i **Your Client Secret**
+   - Skopiuj **Client ID** — to Twój Google Drive CLIENT_ID
+   - Skopiuj **Client secret** — potrzebny do pełnego OAuth flow
+   - Możesz je zawsze zobaczyć w "Credentials" → nazwa klienta
+
+## Konfiguracja i tokeny
+
+### Encrypted Storage
+
+Aplikacja używa **AES-256-GCM encryption** z scrypt key derivation do bezpiecznego przechowywania:
+- **Konfiguracji (CLIENT_IDs):** plik `backend/.config.enc`
+- **Tokenów dostępowych:** plik `backend/.tokens.enc`
+
+Oba pliki są szyfrowane tym samym passphrase, które ustawiasz w ConfigPanel.
+
+### Workflow
+
+1. **Zapisz CLIENT_IDs:** 
+   - W UI `ConfigPanel` → wpisz CLIENT_IDs + passphrase → "Zapisz konfigurację"
+   - Config zostanie zaszyfrowany i zapisany w `backend/.config.enc`
+   - Passphrase zostanie użyty również do szyfrowania tokenów
+
+2. **Zaloguj się przez OAuth lub API token:**
+   - Kliknij "OAuth login" (pełny OAuth flow z refresh tokens)
+   - LUB wpisz API token ręcznie (dla demo/testów)
+   - Tokeny zostaną zaszyfrowane i zapisane w `backend/.tokens.enc`
+
+3. **Tokeny są persistent:**
+   - Po restarcie aplikacji tokeny są automatycznie ładowane z encrypted storage
+   - Usługa sprawdza najpierw token podany w request, potem ładuje z storage
+   - Tokeny wygasają zgodnie z `expires_at` (sprawdzane przez `isTokenExpired()`)
+
+4. **Usuń konfigurację:**
+   - Przycisk "Usuń konfigurację" w ConfigPanel usuwa CONFIG + TOKENY
+   - Lub użyj `POST /auth/tokens/clear` aby usunąć tylko tokeny
+
+5. **Status tokenów:**
+   - Przycisk "Pokaż status tokenów" lub `GET /auth/tokens`
+   - HealthPanel pokazuje live status (co 5s)
+
+## Testy
+
+```bash
+# Testy API (wymaga backend w TEST_MODE)
+TEST_MODE=true node tests/test.js
+
+# Testy integracyjne (config + tokens)
+TEST_MODE=true node tests/integration.test.js
+
+# Testy encrypted token storage
+node tests/test-token-storage.js
+
+# Wszystkie testy
+npm test
+```
+
+## Struktura projektu
+
+```
+OneDriveToGDrive/
+├── backend/
+│   ├── index.js                   # Express server
+│   ├── config.js                  # Encrypted config storage (AES-256)
+│   ├── encryptedTokenStorage.js   # Encrypted token storage (AES-256)
+│   ├── routes/
+│   │   ├── auth.js                # OAuth + token endpoints
+│   │   └── files.js               # List + transfer endpoints
+│   └── services/
+│       ├── onedrive.js            # Microsoft Graph API client
+│       └── gdrive.js              # Google Drive API client
+├── frontend/
+│   ├── src/
+│   │   ├── App.jsx                # Main app component
+│   │   ├── ErrorBoundary.jsx      # Error handler
+│   │   ├── components/
+│   │   │   ├── ConfigPanel.jsx    # Save/load CLIENT_IDs
+│   │   │   ├── LoginForm.jsx      # OAuth + API token login
+│   │   │   ├── FileList.jsx       # Multi-select file list
+│   │   │   ├── SelectedPanel.jsx  # Shows selected files
+│   │   │   ├── TransferPanel.jsx  # Execute transfers
+│   │   │   └── HealthPanel.jsx    # Backend status
+│   │   └── styles.css             # Global styles
+│   └── vite.config.js             # Vite proxy config
+├── tests/
+│   ├── test.js                    # API tests
+│   ├── integration.test.js        # Integration tests
+│   └── test-token-storage.js      # Encrypted storage tests
+├── Dockerfile                     # Multi-stage build
+└── .github/workflows/ci.yml       # GitHub Actions CI
+
+```
+
+## Docker & Deployment
+
+### Docker Build & Run
+
+```bash
+# Build image
+docker build -t onedrive-gdrive-transfer .
+
+# Run container
+docker run -d \
+  -p 3001:3001 \
+  -v $(pwd)/backend/.config.enc:/app/backend/.config.enc \
+  -v $(pwd)/backend/.tokens.enc:/app/backend/.tokens.enc \
+  -v $(pwd)/backend/temp:/app/backend/temp \
+  -e TEST_MODE=false \
+  --name onedrive-gdrive \
+  onedrive-gdrive-transfer
+
+# Check logs
+docker logs -f onedrive-gdrive
+
+# Stop
+docker stop onedrive-gdrive
+docker rm onedrive-gdrive
+```
+
+### Docker Compose (opcjonalne)
+
+Stwórz `docker-compose.yml`:
+
+```yaml
+version: '3.8'
+services:
+  app:
+    build: .
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./backend/.config.enc:/app/backend/.config.enc
+      - ./backend/.tokens.enc:/app/backend/.tokens.enc
+      - ./backend/temp:/app/backend/temp
+    environment:
+      - TEST_MODE=false
+    restart: unless-stopped
+```
+
+Uruchom: `docker-compose up -d`
+
+### Production Deployment Checklist
+
+- [ ] **Zarejestruj aplikacje** w Azure AD i Google Cloud Console
+- [ ] **Ustaw CLIENT_IDs i CLIENT_SECRETs** przez ConfigPanel UI
+- [ ] **HTTPS**: Użyj reverse proxy (nginx, Caddy) z Let's Encrypt SSL
+- [ ] **Redirect URIs**: Zmień na HTTPS w Azure AD / Google Console (np. `https://yourdomain.com/auth/onedrive/callback`)
+- [ ] **Environment Variables**: Ustaw `TEST_MODE=false`
+- [ ] **Firewall**: Otwórz port 3001 lub mapuj przez reverse proxy
+- [ ] **Backup**: Regularnie backupuj `.config.enc` i `.tokens.enc`
+- [ ] **Monitoring**: Dodaj health check (`/health` endpoint)
+- [ ] **Rate Limiting**: Rozważ nginx rate limiting lub express-rate-limit
+- [ ] **CORS**: Skonfiguruj dozwolone origins jeśli frontend na innej domenie
+
+### Przykład nginx reverse proxy
+
+```nginx
+server {
+    listen 80;
+    server_name yourdomain.com;
+    
+    # Redirect to HTTPS
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name yourdomain.com;
+    
+    ssl_certificate /path/to/fullchain.pem;
+    ssl_certificate_key /path/to/privkey.pem;
+    
+    location / {
+        proxy_pass http://localhost:3001;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host $host;
+        proxy_cache_bypass $http_upgrade;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+### Systemd Service (Linux)
+
+Stwórz `/etc/systemd/system/onedrive-gdrive.service`:
+
+```ini
+[Unit]
+Description=OneDrive to Google Drive Transfer App
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+WorkingDirectory=/opt/onedrive-gdrive
+ExecStart=/usr/bin/node backend/index.js
+Restart=on-failure
+RestartSec=10
+Environment="TEST_MODE=false"
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Uruchom:
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable onedrive-gdrive
+sudo systemctl start onedrive-gdrive
+sudo systemctl status onedrive-gdrive
+```
+
+## Bezpieczeństwo
+
+⚠️ **Uwaga:** Ta aplikacja używa lokalnego encrypted storage (AES-256-GCM) z passphrase. Dla produkcji rozważ:
+- Użycie dedykowanego secret managera (HashiCorp Vault, AWS Secrets Manager)
+- HTTPS dla OAuth redirects (WYMAGANE w produkcji)
+- Secure HttpOnly cookies dla tokenów
+- Rate limiting na endpointach
+- Firewall / Security Groups ograniczające dostęp
+- Regular security audits i dependency updates
+
+## Troubleshooting
+
+**Frontend pokazuje pustą stronę:**
+- Sprawdź Console (F12) w przeglądarce
+- Upewnij się że backend działa: `curl http://localhost:3001/health`
+- Upewnij się że Vite proxy działa: sprawdź `frontend/vite.config.js`
+
+**OAuth redirect nie działa:**
+- Sprawdź czy redirect URI w Azure AD / Google Console dokładnie pasuje do `http://localhost:3001/auth/{service}/callback` (lub HTTPS w produkcji)
+- Upewnij się że CLIENT_ID i CLIENT_SECRET są poprawnie zapisane w ConfigPanel
+- Sprawdź logi backendu: `docker logs onedrive-gdrive` lub `journalctl -u onedrive-gdrive -f`
+
+**Transfer plików kończy się błędem:**
+- Upewnij się że tokeny są zapisane (kliknij "Pokaż status tokenów")
+- Sprawdź uprawnienia API (OneDrive: Files.ReadWrite, Google: drive scope)
+- Zobacz logi backendu i Network tab w DevTools
+- Upewnij się że `backend/temp` jest writable
+
+**Docker container nie startuje:**
+- Sprawdź logi: `docker logs onedrive-gdrive`
+- Upewnij się że volumes są poprawnie zmapowane
+- Sprawdź czy port 3001 nie jest zajęty: `lsof -i:3001`
+
+## Rozwój dalszy
+
+### Planowane funkcje
+- 📧 Email notifications dla zakończonych transferów (nodemailer)
+- 🔔 Push notifications (Web Push API)
+- 📊 Statistics panel z metrics (total transfers, success rate, avg speed)
+- 🖼️ File preview dla images/videos/documents
+- 📁 Folder tree navigation z breadcrumbs
+- ⬆️ Drag & drop upload
+- ⚡ Per-file progress bars (WebSocket/SSE)
+- 👤 User settings panel (SMTP config, notification preferences)
+
+Chcesz pomóc? Pull requests są mile widziane! 🚀
+
+## Licencja
+
+MIT
+
+---
+
+**Autor:** glapek  
+**Repo:** [github.com/glapek/OneDriveToGDrive](https://github.com/glapek/OneDriveToGDrive)

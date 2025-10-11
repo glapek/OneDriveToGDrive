@@ -4,7 +4,7 @@ const router = express.Router();
 const onedrive = require('../services/onedrive');
 const gdrive = require('../services/gdrive');
 const config = require('../config');
-const tokenStore = require('../tokenStore');
+const encryptedTokenStorage = require('../encryptedTokenStorage');
 
 // OneDrive OAuth
 router.get('/onedrive/oauth', (req, res) => {
@@ -17,30 +17,62 @@ router.get('/gdrive/oauth', (req, res) => {
 });
 
 // OneDrive API token login
-router.post('/onedrive/token', (req, res) => {
+router.post('/onedrive/token', async (req, res) => {
   const { token } = req.body;
   const ok = onedrive.loginWithToken(token);
-  if (ok) tokenStore.setToken('onedrive', token);
+  if (ok) {
+    try {
+      // Wymaga passphrase - sprawdź czy jest ustawiony
+      if (!encryptedTokenStorage.hasPassphrase()) {
+        return res.status(400).json({ error: 'Passphrase nie jest ustawiony. Załaduj konfigurację najpierw.' });
+      }
+      await encryptedTokenStorage.saveTokens('onedrive', { access_token: token });
+    } catch (err) {
+      console.error('Błąd zapisu tokena OneDrive:', err.message);
+      return res.status(500).json({ error: 'Nie udało się zapisać tokena' });
+    }
+  }
   res.json({ success: ok });
 });
 
 // Google Drive API token login
-router.post('/gdrive/token', (req, res) => {
+router.post('/gdrive/token', async (req, res) => {
   const { token } = req.body;
   const ok = gdrive.loginWithToken(token);
-  if (ok) tokenStore.setToken('gdrive', token);
+  if (ok) {
+    try {
+      if (!encryptedTokenStorage.hasPassphrase()) {
+        return res.status(400).json({ error: 'Passphrase nie jest ustawiony. Załaduj konfigurację najpierw.' });
+      }
+      await encryptedTokenStorage.saveTokens('gdrive', { access_token: token });
+    } catch (err) {
+      console.error('Błąd zapisu tokena Google Drive:', err.message);
+      return res.status(500).json({ error: 'Nie udało się zapisać tokena' });
+    }
+  }
   res.json({ success: ok });
 });
 
 // Get stored tokens (for debug/demo)
-router.get('/tokens', (req, res) => {
-  res.json({ onedrive: !!tokenStore.getToken('onedrive'), gdrive: !!tokenStore.getToken('gdrive') });
+router.get('/tokens', async (req, res) => {
+  try {
+    const onedriveExists = await encryptedTokenStorage.hasTokens('onedrive');
+    const gdriveExists = await encryptedTokenStorage.hasTokens('gdrive');
+    res.json({ onedrive: onedriveExists, gdrive: gdriveExists });
+  } catch {
+    // Jeśli passphrase nie jest ustawiony, zwróć false dla obu
+    res.json({ onedrive: false, gdrive: false });
+  }
 });
 
 // Clear tokens
-router.post('/tokens/clear', (req, res) => {
-  tokenStore.clearTokens();
-  res.json({ success: true });
+router.post('/tokens/clear', async (req, res) => {
+  try {
+    await encryptedTokenStorage.clearAllTokens();
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // Save encrypted config (CLIENT_IDs etc.)
@@ -50,6 +82,8 @@ router.post('/config', (req, res) => {
   try {
     config.saveConfig(data, passphrase);
     config.setCurrentConfig(data);
+    // Ustaw passphrase również dla token storage
+    encryptedTokenStorage.setPassphrase(passphrase);
     res.json({ success: true });
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -64,6 +98,8 @@ router.post('/config/load', (req, res) => {
     const data = config.loadConfig(passphrase);
     if (!data) return res.status(400).json({ error: 'invalid passphrase or no config' });
     config.setCurrentConfig(data);
+    // Ustaw passphrase również dla token storage
+    encryptedTokenStorage.setPassphrase(passphrase);
     res.setHeader('Content-Type', 'application/json');
     res.json({ success: true, data });
   } catch (e) {
@@ -79,6 +115,8 @@ router.get('/config/load', (req, res) => {
     const data = config.loadConfig(passphrase);
     if (!data) return res.status(400).json({ error: 'invalid passphrase or no config' });
     config.setCurrentConfig(data);
+    // Ustaw passphrase również dla token storage
+    encryptedTokenStorage.setPassphrase(passphrase);
     res.setHeader('Content-Type', 'application/json');
     res.json({ success: true, data });
   } catch (e) {
@@ -87,11 +125,13 @@ router.get('/config/load', (req, res) => {
 });
 
 // Delete encrypted config
-router.post('/config/delete', (req, res) => {
+router.post('/config/delete', async (req, res) => {
   try {
     const fs = require('fs');
     if (fs.existsSync(config.CONFIG_PATH)) fs.unlinkSync(config.CONFIG_PATH);
     config.setCurrentConfig(null);
+    // Usuń także tokeny
+    await encryptedTokenStorage.clearAllTokens();
     res.json({ success: true });
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -101,17 +141,91 @@ router.post('/config/delete', (req, res) => {
 // Callback OAuth OneDrive
 router.get('/onedrive/callback', async (req, res) => {
   const code = req.query.code;
-  // Tu należy wymienić kod na token (implementacja uproszczona)
-  // Zwróć kod użytkownikowi do ręcznego użycia (w produkcji: zapis do sesji)
-  res.send(`Kod autoryzacji OneDrive: ${code}`);
+  const error = req.query.error;
+  
+  if (error) {
+    return res.send(`❌ Błąd autoryzacji OneDrive: ${error}`);
+  }
+  
+  if (!code) {
+    return res.send('❌ Brak kodu autoryzacji');
+  }
+  
+  try {
+    // Wymień kod na tokeny
+    const tokenData = await onedrive.exchangeCodeForTokens(code);
+    
+    // Oblicz expires_at
+    const expiresAt = new Date(Date.now() + (tokenData.expires_in * 1000)).toISOString();
+    
+    // Zapisz tokeny w encrypted storage
+    if (!encryptedTokenStorage.hasPassphrase()) {
+      return res.send('⚠️ Passphrase nie jest ustawiony. Załaduj konfigurację najpierw, potem spróbuj ponownie OAuth.');
+    }
+    
+    await encryptedTokenStorage.saveTokens('onedrive', {
+      access_token: tokenData.access_token,
+      refresh_token: tokenData.refresh_token,
+      expires_at: expiresAt
+    });
+    
+    res.send(`
+      <h1>✅ OneDrive - Autoryzacja pomyślna!</h1>
+      <p>Tokeny zostały zapisane (encrypted).</p>
+      <p>Możesz zamknąć to okno i wrócić do aplikacji.</p>
+      <script>
+        setTimeout(() => window.close(), 3000);
+      </script>
+    `);
+  } catch (err) {
+    console.error('OneDrive OAuth callback error:', err);
+    res.send(`❌ Błąd wymiany kodu na token: ${err.message}`);
+  }
 });
 
 // Callback OAuth Google Drive
 router.get('/gdrive/callback', async (req, res) => {
   const code = req.query.code;
-  // Tu należy wymienić kod na token (implementacja uproszczona)
-  // Zwróć kod użytkownikowi do ręcznego użycia (w produkcji: zapis do sesji)
-  res.send(`Kod autoryzacji Google Drive: ${code}`);
+  const error = req.query.error;
+  
+  if (error) {
+    return res.send(`❌ Błąd autoryzacji Google Drive: ${error}`);
+  }
+  
+  if (!code) {
+    return res.send('❌ Brak kodu autoryzacji');
+  }
+  
+  try {
+    // Wymień kod na tokeny
+    const tokenData = await gdrive.exchangeCodeForTokens(code);
+    
+    // Oblicz expires_at
+    const expiresAt = new Date(Date.now() + (tokenData.expires_in * 1000)).toISOString();
+    
+    // Zapisz tokeny w encrypted storage
+    if (!encryptedTokenStorage.hasPassphrase()) {
+      return res.send('⚠️ Passphrase nie jest ustawiony. Załaduj konfigurację najpierw, potem spróbuj ponownie OAuth.');
+    }
+    
+    await encryptedTokenStorage.saveTokens('gdrive', {
+      access_token: tokenData.access_token,
+      refresh_token: tokenData.refresh_token,
+      expires_at: expiresAt
+    });
+    
+    res.send(`
+      <h1>✅ Google Drive - Autoryzacja pomyślna!</h1>
+      <p>Tokeny zostały zapisane (encrypted).</p>
+      <p>Możesz zamknąć to okno i wrócić do aplikacji.</p>
+      <script>
+        setTimeout(() => window.close(), 3000);
+      </script>
+    `);
+  } catch (err) {
+    console.error('Google Drive OAuth callback error:', err);
+    res.send(`❌ Błąd wymiany kodu na token: ${err.message}`);
+  }
 });
 
 module.exports = router;

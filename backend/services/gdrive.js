@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 const configModule = require('../config');
+const encryptedTokenStorage = require('../encryptedTokenStorage');
 const REDIRECT_URI = 'http://localhost:3001/auth/gdrive/callback';
 const SCOPES = ['https://www.googleapis.com/auth/drive'];
 
@@ -15,18 +16,133 @@ function getOAuthUrl() {
   return oauth2Client.generateAuthUrl({ access_type: 'offline', scope: SCOPES });
 }
 
+/**
+ * Wymień authorization code na access token + refresh token
+ */
+async function exchangeCodeForTokens(code) {
+  if (process.env.TEST_MODE === 'true') {
+    return {
+      access_token: 'mock-gdrive-access-' + Date.now(),
+      refresh_token: 'mock-gdrive-refresh-' + Date.now(),
+      expires_in: 3600
+    };
+  }
+  
+  const cfg = configModule.getCurrentConfig();
+  const CLIENT_ID = cfg && cfg.gdrive && cfg.gdrive.clientId ? cfg.gdrive.clientId : process.env.GDRIVE_CLIENT_ID;
+  const CLIENT_SECRET = cfg && cfg.gdrive && cfg.gdrive.clientSecret ? cfg.gdrive.clientSecret : process.env.GDRIVE_CLIENT_SECRET;
+  
+  if (!CLIENT_ID || !CLIENT_SECRET) {
+    throw new Error('Google Drive CLIENT_ID i CLIENT_SECRET są wymagane do OAuth exchange');
+  }
+  
+  const oauth2Client = new google.auth.OAuth2(CLIENT_ID, CLIENT_SECRET, REDIRECT_URI);
+  const { tokens } = await oauth2Client.getToken(code);
+  
+  return {
+    access_token: tokens.access_token,
+    refresh_token: tokens.refresh_token,
+    expires_in: tokens.expiry_date ? Math.floor((tokens.expiry_date - Date.now()) / 1000) : 3600
+  };
+}
+
+/**
+ * Odśwież access token używając refresh token
+ */
+async function refreshAccessToken(refreshToken) {
+  if (process.env.TEST_MODE === 'true') {
+    return {
+      access_token: 'mock-gdrive-refreshed-' + Date.now(),
+      refresh_token: refreshToken,
+      expires_in: 3600
+    };
+  }
+  
+  const cfg = configModule.getCurrentConfig();
+  const CLIENT_ID = cfg && cfg.gdrive && cfg.gdrive.clientId ? cfg.gdrive.clientId : process.env.GDRIVE_CLIENT_ID;
+  const CLIENT_SECRET = cfg && cfg.gdrive && cfg.gdrive.clientSecret ? cfg.gdrive.clientSecret : process.env.GDRIVE_CLIENT_SECRET;
+  
+  if (!CLIENT_ID || !CLIENT_SECRET) {
+    throw new Error('Google Drive CLIENT_ID i CLIENT_SECRET są wymagane do token refresh');
+  }
+  
+  const oauth2Client = new google.auth.OAuth2(CLIENT_ID, CLIENT_SECRET, REDIRECT_URI);
+  oauth2Client.setCredentials({ refresh_token: refreshToken });
+  
+  const { credentials } = await oauth2Client.refreshAccessToken();
+  
+  return {
+    access_token: credentials.access_token,
+    refresh_token: credentials.refresh_token || refreshToken,
+    expires_in: credentials.expiry_date ? Math.floor((credentials.expiry_date - Date.now()) / 1000) : 3600
+  };
+}
+
 function loginWithToken(token) {
 	// Tu można zapisać token do sesji/użytkownika
 	return !!token;
 }
 
 function getClient(token) {
+  const cfg = configModule.getCurrentConfig();
+  const CLIENT_ID = cfg && cfg.gdrive && cfg.gdrive.clientId ? cfg.gdrive.clientId : process.env.GDRIVE_CLIENT_ID || '';
 	const oauth2Client = new google.auth.OAuth2(CLIENT_ID, '', REDIRECT_URI);
 	oauth2Client.setCredentials({ access_token: token });
 	return google.drive({ version: 'v3', auth: oauth2Client });
 }
 
+/**
+ * Pobierz access token z parametru lub z encrypted storage
+ * Automatycznie odświeża token jeśli wygasł
+ */
+async function getAccessToken(providedToken) {
+  if (providedToken) {
+    return providedToken;
+  }
+  
+  // Spróbuj załadować z encrypted storage
+  try {
+    let tokens = await encryptedTokenStorage.loadTokens('gdrive');
+    
+    if (!tokens || !tokens.access_token) {
+      return null;
+    }
+    
+    // Sprawdź czy token wygasł
+    if (encryptedTokenStorage.isTokenExpired(tokens)) {
+      console.log('Google Drive access token wygasł, odświeżam...');
+      
+      if (!tokens.refresh_token) {
+        console.error('Brak refresh token, nie można odświeżyć');
+        return null;
+      }
+      
+      // Odśwież token
+      const newTokenData = await refreshAccessToken(tokens.refresh_token);
+      const expiresAt = new Date(Date.now() + (newTokenData.expires_in * 1000)).toISOString();
+      
+      // Zapisz nowe tokeny
+      await encryptedTokenStorage.saveTokens('gdrive', {
+        access_token: newTokenData.access_token,
+        refresh_token: newTokenData.refresh_token,
+        expires_at: expiresAt
+      });
+      
+      console.log('Google Drive token odświeżony pomyślnie');
+      return newTokenData.access_token;
+    }
+    
+    return tokens.access_token;
+  } catch (err) {
+    console.error('Nie udało się załadować/odświeżyć tokena Google Drive:', err.message);
+  }
+  
+  return null;
+}
+
 async function listFiles(token) {
+  const accessToken = await getAccessToken(token);
+  
   if (process.env.TEST_MODE === 'true') {
     // Symulacja: zwróć przykładowe pliki
     return [
@@ -35,31 +151,52 @@ async function listFiles(token) {
       { id: 'g3', name: 'gdrive2.jpg', folder: false }
     ];
   }
+  
+  if (!accessToken) {
+    throw new Error('Google Drive access token nie jest dostępny');
+  }
+  
   try {
-    const drive = getClient(token);
+    const drive = getClient(accessToken);
     const res = await drive.files.list({ pageSize: 20, fields: 'files(id, name, mimeType)' });
     return res.data.files.map(f => ({ id: f.id, name: f.name, folder: f.mimeType === 'application/vnd.google-apps.folder' }));
-  } catch (e) {
+  } catch {
     return [];
   }
-}async function getFileStream(fileId, token) {
+}
+
+async function getFileStream(fileId, token) {
+  const accessToken = await getAccessToken(token);
+  
   if (process.env.TEST_MODE === 'true') {
     const { Readable } = require('stream');
     const content = `Test content from GDrive file ${fileId}`;
     return Readable.from([content]);
   }
-  const drive = getClient(token);
+  
+  if (!accessToken) {
+    throw new Error('Google Drive access token nie jest dostępny');
+  }
+  
+  const drive = getClient(accessToken);
   const res = await drive.files.get({ fileId, alt: 'media' }, { responseType: 'stream' });
   return res.data;
 }
 
 async function downloadFileToTemp(fileId, token) {
+  const accessToken = await getAccessToken(token);
+  
   if (process.env.TEST_MODE === 'true') {
     const tempPath = path.join(__dirname, '../temp', `${fileId}.tmp`);
     fs.writeFileSync(tempPath, `Test file content for GDrive ${fileId}`);
     return tempPath;
   }
-  const drive = getClient(token);
+  
+  if (!accessToken) {
+    throw new Error('Google Drive access token nie jest dostępny');
+  }
+  
+  const drive = getClient(accessToken);
   const res = await drive.files.get({ fileId, alt: 'media' }, { responseType: 'stream' });
   const tempPath = path.join(__dirname, '../temp', `${fileId}.tmp`);
   const writeStream = fs.createWriteStream(tempPath);
@@ -72,12 +209,19 @@ async function downloadFileToTemp(fileId, token) {
 }
 
 async function uploadFileFromPath(filePath, token) {
+  const accessToken = await getAccessToken(token);
+  
   if (process.env.TEST_MODE === 'true') {
     // Symulacja: zawsze sukces
     console.log(`Symulacja uploadu do Google Drive: ${filePath}`);
     return 'mock_gdrive_id_' + Date.now();
   }
-  const drive = getClient(token);
+  
+  if (!accessToken) {
+    throw new Error('Google Drive access token nie jest dostępny');
+  }
+  
+  const drive = getClient(accessToken);
   const fileName = path.basename(filePath);
   const fileMetadata = { name: fileName };
   const media = {
@@ -90,4 +234,15 @@ async function uploadFileFromPath(filePath, token) {
     fields: 'id'
   });
   return res.data.id;
-}module.exports = { getOAuthUrl, loginWithToken, listFiles, getFileStream, downloadFileToTemp, uploadFileFromPath };
+}
+
+module.exports = { 
+  getOAuthUrl, 
+  exchangeCodeForTokens,
+  refreshAccessToken,
+  loginWithToken, 
+  listFiles, 
+  getFileStream, 
+  downloadFileToTemp, 
+  uploadFileFromPath 
+};

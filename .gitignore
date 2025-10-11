@@ -1,4 +1,6 @@
 node_modules/
+backend/.config.enc
+backend/.tokens.enc
 backend/temp/
 frontend/dist/
 .env

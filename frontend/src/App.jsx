@@ -4,6 +4,8 @@ import FileList from './components/FileList';
 import TransferPanel from './components/TransferPanel';
 import ConfigPanel from './components/ConfigPanel';
 import SelectedPanel from './components/SelectedPanel';
+import HealthPanel from './components/HealthPanel';
+import ThemeToggle from './components/ThemeToggle';
 import { useState } from 'react';
 
 function App() {
@@ -12,12 +14,14 @@ function App() {
 
   return (
     <div className="container">
+      <ThemeToggle />
       <header className="hero-card">
         <div>
           <h1>OneDrive ↔ Google Drive Transfer</h1>
           <p className="muted">Skonfiguruj połączenia, zaloguj się i przenieś pliki między chmurami.</p>
         </div>
       </header>
+      <HealthPanel />
       <main className="layout">
         <section>
           <ConfigPanel />

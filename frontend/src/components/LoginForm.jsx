@@ -22,11 +22,27 @@ function LoginForm() {
     if (service === 'OneDrive OAuth') {
       const res = await fetch('/auth/onedrive/oauth');
       const data = await res.json();
-      window.open(data.url, '_blank');
+      const popup = window.open(data.url, 'OneDrive OAuth', 'width=600,height=700');
+      
+      // Poll dla zamknięcia popup i odświeżenia statusu
+      const pollTimer = setInterval(() => {
+        if (popup.closed) {
+          clearInterval(pollTimer);
+          fetchStatus();
+        }
+      }, 500);
     } else if (service === 'Google Drive OAuth') {
       const res = await fetch('/auth/gdrive/oauth');
       const data = await res.json();
-      window.open(data.url, '_blank');
+      const popup = window.open(data.url, 'Google Drive OAuth', 'width=600,height=700');
+      
+      // Poll dla zamknięcia popup i odświeżenia statusu
+      const pollTimer = setInterval(() => {
+        if (popup.closed) {
+          clearInterval(pollTimer);
+          fetchStatus();
+        }
+      }, 500);
     } else if (service === 'OneDrive API') {
       const res = await fetch('/auth/onedrive/token', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: onedriveToken })
@@ -58,7 +74,10 @@ function LoginForm() {
           <div className="login-actions">
             <button onClick={() => handleLogin('OneDrive OAuth')}>OAuth login</button>
             <input placeholder="OneDrive API token" value={onedriveToken} onChange={e => setOnedriveToken(e.target.value)} />
-            <button onClick={() => handleLogin('OneDrive API')}>Zapisz token</button>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button onClick={() => handleLogin('OneDrive API')}>Zapisz token</button>
+              <button onClick={() => setOnedriveToken('test')}>Demo token</button>
+            </div>
           </div>
         </div>
         <div className="login-block">
@@ -67,7 +86,10 @@ function LoginForm() {
           <div className="login-actions">
             <button onClick={() => handleLogin('Google Drive OAuth')}>OAuth login</button>
             <input placeholder="Google Drive API token" value={gdriveToken} onChange={e => setGdriveToken(e.target.value)} />
-            <button onClick={() => handleLogin('Google Drive API')}>Zapisz token</button>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button onClick={() => handleLogin('Google Drive API')}>Zapisz token</button>
+              <button onClick={() => setGdriveToken('test')}>Demo token</button>
+            </div>
           </div>
         </div>
       </div>
