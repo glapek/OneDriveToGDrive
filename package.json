@@ -1,6 +1,6 @@
 {
   "name": "onedrive-to-gdrive",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Secure bidirectional file transfer tool between OneDrive and Google Drive with end-to-end encryption, real-time progress tracking, and automated testing infrastructure",
   "main": "backend/index.js",
   "scripts": {
