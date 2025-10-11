@@ -2,6 +2,16 @@
 
 Aplikacja webowa do transferu plików pomiędzy OneDrive Personal a Google Drive z pełnym OAuth 2.0 flow i encrypted storage.
 
+## 📚 Dokumentacja
+
+- **[QUICK_REFERENCE.md](QUICK_REFERENCE.md)** - ⚡ Szybki przewodnik (komendy, konfiguracja, troubleshooting)
+- **[TESTING.md](TESTING.md)** - Kompleksowa instrukcja testowania i konfiguracji
+- **[SMTP_CONFIG.md](SMTP_CONFIG.md)** - Przykłady konfiguracji SMTP dla różnych dostawców
+- **[backend/VAPID_SETUP.md](backend/VAPID_SETUP.md)** - Setup Web Push notifications
+- **[SETUP_COMPLETE.md](SETUP_COMPLETE.md)** - Podsumowanie wykonanych kroków
+- **[CONTRIBUTING.md](CONTRIBUTING.md)** - Zasady kontrybuowania
+- **[PROJECT_SUMMARY.md](PROJECT_SUMMARY.md)** - Szczegółowe podsumowanie projektu
+
 ## Funkcje
 
 ### 🔐 Autoryzacja
@@ -12,14 +22,22 @@ Aplikacja webowa do transferu plików pomiędzy OneDrive Personal a Google Drive
 
 ### 📁 Operacje na plikach
 - Listowanie plików i katalogów z obu usług
+- Nawigacja po strukturze folderów z breadcrumbs
 - Multi-select dla wielu plików naraz
 - Transfer plików pomiędzy usługami (stream lub lokalny temp z czyszczeniem)
-- Progress tracking podczas transferu
+- Per-plikowe progress bary w czasie rzeczywistym (WebSocket)
+- Drag & drop upload lokalnych plików do obu chmur
+- Podgląd plików (preview) przed transferem
 
+### 🔔 Powiadomienia i monitoring
+- Konfigurowalne raporty e-mail po zakończeniu transferu (SMTP) - [zobacz SMTP_CONFIG.md](SMTP_CONFIG.md)
+- Web Push notifications (VAPID) z serwis workerem - [zobacz backend/VAPID_SETUP.md](backend/VAPID_SETUP.md)
+- Panel statystyk z historią ostatnich transferów i agregatami
+- Live backend health monitoring (co 5s)
+- Real-time WebSocket status w nagłówku aplikacji
 ### 🎨 Interfejs użytkownika
 - Nowoczesny responsive UI z CSS Grid
-- Live backend health monitoring (co 5s)
-- Status pills pokazujące stan tokenów
+- Status pills pokazujące stan tokenów i WebSocket status
 - OAuth popup windows z auto-refresh po zamknięciu
 - Error boundary dla React errors
 
@@ -37,7 +55,20 @@ Aplikacja webowa do transferu plików pomiędzy OneDrive Personal a Google Drive
 
 ## Quick Start
 
-### Instalacja
+### ⚡ Szybki start (automatyczny)
+
+```bash
+./quick-start.sh
+```
+
+Skrypt automatycznie:
+- Zainstaluje wszystkie zależności (backend + frontend)
+- Wygeneruje klucze VAPID dla Web Push
+- Zbuduje frontend
+
+Po wykonaniu przejdź do sekcji "Konfiguracja" poniżej.
+
+### 🔧 Ręczna instalacja
 
 ```bash
 # Root dependencies
@@ -45,6 +76,9 @@ npm install
 
 # Frontend dependencies
 cd frontend && npm install && cd ..
+
+# Generuj klucze VAPID
+npx web-push generate-vapid-keys --json > backend/.vapid-keys.json
 ```
 
 ### Tryb developerski (TEST_MODE)
@@ -58,6 +92,8 @@ cd frontend && npm run dev
 ```
 
 Otwórz http://localhost:5173 — aplikacja będzie działać z mock danymi (nie potrzeba CLIENT_IDs).
+
+📖 **Szczegółowa instrukcja testowania:** [TESTING.md](TESTING.md)
 
 ### Tryb produkcyjny (prawdziwe API)
 

@@ -1,6 +1,8 @@
 node_modules/
 backend/.config.enc
 backend/.tokens.enc
+backend/.vapid-keys.json
+backend/.subscriptions.json
 backend/temp/
 frontend/dist/
 .env

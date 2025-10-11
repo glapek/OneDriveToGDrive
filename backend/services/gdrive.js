@@ -140,15 +140,15 @@ async function getAccessToken(providedToken) {
   return null;
 }
 
-async function listFiles(token) {
+async function listFiles(token, folderId = 'root') {
   const accessToken = await getAccessToken(token);
   
   if (process.env.TEST_MODE === 'true') {
     // Symulacja: zwróć przykładowe pliki
     return [
-      { id: 'g1', name: 'gdrive1.docx', folder: false },
-      { id: 'g2', name: 'gfolder1', folder: true },
-      { id: 'g3', name: 'gdrive2.jpg', folder: false }
+      { id: folderId === 'root' ? 'g1' : `${folderId}-g1`, name: 'gdrive1.docx', folder: false, parentId: folderId },
+      { id: folderId === 'root' ? 'g2' : `${folderId}-g2`, name: 'gfolder1', folder: true, parentId: folderId },
+      { id: folderId === 'root' ? 'g3' : `${folderId}-g3`, name: 'gdrive2.jpg', folder: false, parentId: folderId }
     ];
   }
   
@@ -158,11 +158,47 @@ async function listFiles(token) {
   
   try {
     const drive = getClient(accessToken);
-    const res = await drive.files.list({ pageSize: 20, fields: 'files(id, name, mimeType)' });
-    return res.data.files.map(f => ({ id: f.id, name: f.name, folder: f.mimeType === 'application/vnd.google-apps.folder' }));
+    const isRoot = !folderId || folderId === 'root';
+    const listParams = {
+      pageSize: 100,
+      fields: 'files(id, name, mimeType, size, parents, webViewLink)',
+      q: isRoot ? "'root' in parents and trashed = false" : `'${folderId}' in parents and trashed = false`
+    };
+    const res = await drive.files.list(listParams);
+    return res.data.files.map((f) => ({
+      id: f.id,
+      name: f.name,
+      folder: f.mimeType === 'application/vnd.google-apps.folder',
+      size: f.size ? Number(f.size) : 0,
+      mimeType: f.mimeType,
+      parentId: isRoot ? 'root' : folderId,
+      webViewLink: f.webViewLink || null
+    }));
   } catch {
     return [];
   }
+}
+
+async function getMetadata(fileId, token) {
+  if (process.env.TEST_MODE === 'true') {
+    return { id: fileId, name: `Plik ${fileId}`, mimeType: 'application/pdf', webViewLink: `https://example.com/${fileId}` };
+  }
+  const accessToken = await getAccessToken(token);
+  if (!accessToken) {
+    throw new Error('Google Drive access token nie jest dostępny');
+  }
+  const drive = getClient(accessToken);
+  const res = await drive.files.get({ fileId, fields: 'id, name, mimeType, size, webViewLink, thumbnailLink' });
+  return res.data;
+}
+
+async function getPreviewLink(fileId, token) {
+  const meta = await getMetadata(fileId, token);
+  return {
+    url: meta.webViewLink || null,
+    mimeType: meta.mimeType || null,
+    thumbnailLink: meta.thumbnailLink || null
+  };
 }
 
 async function getFileStream(fileId, token) {
@@ -208,12 +244,12 @@ async function downloadFileToTemp(fileId, token) {
   return tempPath;
 }
 
-async function uploadFileFromPath(filePath, token) {
+async function uploadFileFromPath(filePath, token, targetFolderId = null, fileName = null) {
   const accessToken = await getAccessToken(token);
   
   if (process.env.TEST_MODE === 'true') {
     // Symulacja: zawsze sukces
-    console.log(`Symulacja uploadu do Google Drive: ${filePath}`);
+    console.log(`Symulacja uploadu do Google Drive: ${filePath} -> folder ${targetFolderId}`);
     return 'mock_gdrive_id_' + Date.now();
   }
   
@@ -222,8 +258,11 @@ async function uploadFileFromPath(filePath, token) {
   }
   
   const drive = getClient(accessToken);
-  const fileName = path.basename(filePath);
-  const fileMetadata = { name: fileName };
+  const name = fileName || path.basename(filePath);
+  const fileMetadata = { 
+    name,
+    ...(targetFolderId && { parents: [targetFolderId] })
+  };
   const media = {
     mimeType: 'application/octet-stream',
     body: fs.createReadStream(filePath)
@@ -236,6 +275,49 @@ async function uploadFileFromPath(filePath, token) {
   return res.data.id;
 }
 
+async function createFolder(folderName, token, parentFolderId = null) {
+  const accessToken = await getAccessToken(token);
+  
+  if (process.env.TEST_MODE === 'true') {
+    console.log(`Symulacja utworzenia folderu Google Drive: ${folderName} w ${parentFolderId || 'root'}`);
+    return 'mock_gdrive_folder_' + Date.now();
+  }
+  
+  if (!accessToken) {
+    throw new Error('Google Drive access token nie jest dostępny');
+  }
+  
+  const drive = getClient(accessToken);
+  const fileMetadata = {
+    name: folderName,
+    mimeType: 'application/vnd.google-apps.folder',
+    ...(parentFolderId && { parents: [parentFolderId] })
+  };
+  
+  const res = await drive.files.create({
+    resource: fileMetadata,
+    fields: 'id'
+  });
+  return res.data.id;
+}
+
+async function deleteItem(itemId, token) {
+  const accessToken = await getAccessToken(token);
+  
+  if (process.env.TEST_MODE === 'true') {
+    console.log(`Symulacja usunięcia elementu Google Drive: ${itemId}`);
+    return true;
+  }
+  
+  if (!accessToken) {
+    throw new Error('Google Drive access token nie jest dostępny');
+  }
+  
+  const drive = getClient(accessToken);
+  await drive.files.delete({ fileId: itemId });
+  return true;
+}
+
 module.exports = { 
   getOAuthUrl, 
   exchangeCodeForTokens,
@@ -244,5 +326,9 @@ module.exports = {
   listFiles, 
   getFileStream, 
   downloadFileToTemp, 
-  uploadFileFromPath 
+  uploadFileFromPath,
+  getPreviewLink,
+  getMetadata,
+  createFolder,
+  deleteItem
 };

@@ -7,6 +7,12 @@ export default defineConfig({
     proxy: {
       '/auth': 'http://localhost:3001',
       '/files': 'http://localhost:3001',
+      '/notifications': 'http://localhost:3001',
+      '/stats': 'http://localhost:3001',
+      '/ws': {
+        target: 'ws://localhost:3001',
+        ws: true
+      }
     },
   },
 });

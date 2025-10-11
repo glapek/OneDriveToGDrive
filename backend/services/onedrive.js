@@ -178,15 +178,15 @@ async function getAccessToken(providedToken) {
   return null;
 }
 
-async function listFiles(token) {
+async function listFiles(token, folderId = 'root') {
   const accessToken = await getAccessToken(token);
   
   if (process.env.TEST_MODE === 'true') {
     // Symulacja: zwróć przykładowe pliki
     return [
-      { id: '1', name: 'test1.txt', folder: false },
-      { id: '2', name: 'folder1', folder: true },
-      { id: '3', name: 'test2.pdf', folder: false }
+      { id: folderId === 'root' ? '1' : `${folderId}-1`, name: 'test1.txt', folder: false, parentId: folderId },
+      { id: folderId === 'root' ? '2' : `${folderId}-2`, name: 'folder1', folder: true, parentId: folderId },
+      { id: folderId === 'root' ? '3' : `${folderId}-3`, name: 'test2.pdf', folder: false, parentId: folderId }
     ];
   }
   
@@ -196,11 +196,56 @@ async function listFiles(token) {
   
   try {
     const client = getClient(accessToken);
-    const res = await client.api('/me/drive/root/children').get();
-    return res.value.map(f => ({ id: f.id, name: f.name, folder: !!f.folder }));
+    const apiPath = folderId && folderId !== 'root'
+      ? `/me/drive/items/${folderId}/children`
+      : '/me/drive/root/children';
+    const res = await client.api(apiPath).get();
+    return res.value.map((f) => ({
+      id: f.id,
+      name: f.name,
+      folder: !!f.folder,
+      size: f.size || 0,
+      mimeType: f.file && f.file.mimeType ? f.file.mimeType : null,
+      parentId: folderId || 'root'
+    }));
   } catch {
     return [];
   }
+}
+
+async function getItemMetadata(fileId, token) {
+  if (process.env.TEST_MODE === 'true') {
+    return { id: fileId, name: `Plik ${fileId}`, size: 0, mimeType: 'text/plain', webUrl: `https://example.com/${fileId}` };
+  }
+  const accessToken = await getAccessToken(token);
+  if (!accessToken) {
+    throw new Error('OneDrive access token nie jest dostępny');
+  }
+  const client = getClient(accessToken);
+  const data = await client.api(`/me/drive/items/${fileId}`).get();
+  return {
+    id: data.id,
+    name: data.name,
+    size: data.size,
+    mimeType: data.file && data.file.mimeType ? data.file.mimeType : null,
+    webUrl: data.webUrl
+  };
+}
+
+async function getPreviewLink(fileId, token) {
+  if (process.env.TEST_MODE === 'true') {
+    return { url: `https://example.com/preview/${fileId}` };
+  }
+  const accessToken = await getAccessToken(token);
+  if (!accessToken) {
+    throw new Error('OneDrive access token nie jest dostępny');
+  }
+  const client = getClient(accessToken);
+  const response = await client.api(`/me/drive/items/${fileId}/preview`).post({});
+  return {
+    url: response?.getUrl || response?.previewUrl || response?.webUrl || null,
+    embedUrl: response?.embedUrl || null
+  };
 }
 
 async function getFileStream(fileId, token) {
@@ -247,12 +292,12 @@ async function downloadFileToTemp(fileId, token) {
   return tempPath;
 }
 
-async function uploadFileFromPath(filePath, token) {
+async function uploadFileFromPath(filePath, token, targetFolderId = 'root', fileName = null) {
   const accessToken = await getAccessToken(token);
   
   if (process.env.TEST_MODE === 'true') {
     // Symulacja: zawsze sukces
-    console.log(`Symulacja uploadu do OneDrive: ${filePath}`);
+    console.log(`Symulacja uploadu do OneDrive: ${filePath} -> folder ${targetFolderId}`);
     return 'mock_onedrive_id_' + Date.now();
   }
   
@@ -261,10 +306,62 @@ async function uploadFileFromPath(filePath, token) {
   }
   
   const client = getClient(accessToken);
-  const fileName = path.basename(filePath);
+  const name = fileName || path.basename(filePath);
   const fileBuffer = fs.readFileSync(filePath);
-  const res = await client.api(`/me/drive/root:/${fileName}:/content`).put(fileBuffer);
+  
+  let uploadPath;
+  if (targetFolderId === 'root' || !targetFolderId) {
+    uploadPath = `/me/drive/root:/${name}:/content`;
+  } else {
+    uploadPath = `/me/drive/items/${targetFolderId}:/${name}:/content`;
+  }
+  
+  const res = await client.api(uploadPath).put(fileBuffer);
   return res.id;
+}
+
+async function createFolder(folderName, token, parentFolderId = 'root') {
+  const accessToken = await getAccessToken(token);
+  
+  if (process.env.TEST_MODE === 'true') {
+    console.log(`Symulacja utworzenia folderu OneDrive: ${folderName} w ${parentFolderId}`);
+    return 'mock_folder_' + Date.now();
+  }
+  
+  if (!accessToken) {
+    throw new Error('OneDrive access token nie jest dostępny');
+  }
+  
+  const client = getClient(accessToken);
+  const apiPath = parentFolderId === 'root' 
+    ? '/me/drive/root/children'
+    : `/me/drive/items/${parentFolderId}/children`;
+  
+  const folderData = {
+    name: folderName,
+    folder: {},
+    '@microsoft.graph.conflictBehavior': 'rename'
+  };
+  
+  const res = await client.api(apiPath).post(folderData);
+  return res.id;
+}
+
+async function deleteItem(itemId, token) {
+  const accessToken = await getAccessToken(token);
+  
+  if (process.env.TEST_MODE === 'true') {
+    console.log(`Symulacja usunięcia elementu OneDrive: ${itemId}`);
+    return true;
+  }
+  
+  if (!accessToken) {
+    throw new Error('OneDrive access token nie jest dostępny');
+  }
+  
+  const client = getClient(accessToken);
+  await client.api(`/me/drive/items/${itemId}`).delete();
+  return true;
 }
 
 module.exports = { 
@@ -275,5 +372,9 @@ module.exports = {
   listFiles, 
   getFileStream, 
   downloadFileToTemp, 
-  uploadFileFromPath 
+  uploadFileFromPath,
+  getPreviewLink,
+  getItemMetadata,
+  createFolder,
+  deleteItem
 };
