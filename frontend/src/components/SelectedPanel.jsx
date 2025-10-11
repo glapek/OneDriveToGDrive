@@ -3,11 +3,14 @@ import PropTypes from 'prop-types';
 
 function SelectedPanel({ files, onClear }) {
   const grouped = useMemo(() => {
-    const result = { onedrive: [], gdrive: [] };
-    (files || []).forEach((file) => {
-      result[file.service || 'onedrive'].push(file);
+    const base = { onedrive: { all: [], folders: [], files: [] }, gdrive: { all: [], folders: [], files: [] } };
+    (files || []).forEach((item) => {
+      const key = item.service || 'onedrive';
+      base[key].all.push(item);
+      if (item.folder) base[key].folders.push(item);
+      else base[key].files.push(item);
     });
-    return result;
+    return base;
   }, [files]);
 
   const total = files?.length || 0;
@@ -29,13 +32,17 @@ function SelectedPanel({ files, onClear }) {
         <div><button onClick={onClear}>Wyczyść</button></div>
       </div>
       {['onedrive', 'gdrive'].map((service) => (
-        grouped[service].length ? (
+        grouped[service].all.length ? (
           <div key={service} style={{ marginTop: '8px' }}>
-            <div className="muted" style={{ marginBottom: '4px' }}>{service === 'onedrive' ? 'OneDrive' : 'Google Drive'} ({grouped[service].length})</div>
+            <div className="muted" style={{ marginBottom: '4px' }}>
+              {service === 'onedrive' ? 'OneDrive' : 'Google Drive'} ({grouped[service].all.length}) —
+              {' '}foldery: {grouped[service].folders.length}, pliki: {grouped[service].files.length}
+            </div>
             <ul>
-              {grouped[service].map((file) => (
+              {grouped[service].all.map((file) => (
                 <li key={`${service}-${file.id}`}>
-                  {file.name} {!file.folder && file.size ? `(${(file.size / (1024 * 1024)).toFixed(2)} MB)` : ''}
+                  {file.folder ? '📁' : '📄'} {file.name}{' '}
+                  {!file.folder && file.size ? `(${(file.size / (1024 * 1024)).toFixed(2)} MB)` : ''}
                 </li>
               ))}
             </ul>

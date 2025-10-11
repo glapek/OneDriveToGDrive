@@ -1,120 +1,134 @@
 import React, { useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import TransferOptions from './TransferOptions';
+import FolderPickerModal from './FolderPickerModal';
 
 function TransferPanel({ selectedFiles = [], clientId, progressMap = {}, onTransferStart, onSummarySent }) {
-  const [method, setMethod] = useState('stream');
   const [direction, setDirection] = useState('onedrive-to-gdrive');
+  const [method, setMethod] = useState('stream');
   const [running, setRunning] = useState(false);
   const [status, setStatus] = useState(null);
   const [results, setResults] = useState([]);
-  const [onedriveToken, setOnedriveToken] = useState('');
-  const [gdriveToken, setGdriveToken] = useState('');
-  const [transferOptions, setTransferOptions] = useState({
-    targetFolderId: 'root',
-    addTimestamp: false,
-    removeAfterTransfer: false
-  });
-  const [transferStartTime, setTransferStartTime] = useState(null);
+  const [transferOptions, setTransferOptions] = useState({ targetFolderId: 'root', addTimestamp: false, removeAfterTransfer: false });
+  const [tokenOverrides, setTokenOverrides] = useState({ onedrive: '', gdrive: '' });
+  const [startedAt, setStartedAt] = useState(null);
+  const [showFolderPicker, setShowFolderPicker] = useState(false);
 
   const sourceService = direction === 'onedrive-to-gdrive' ? 'onedrive' : 'gdrive';
   const targetService = sourceService === 'onedrive' ? 'gdrive' : 'onedrive';
 
   const filesToTransfer = useMemo(
-    () => selectedFiles.filter((file) => !file.folder && file.service === sourceService),
+    () => selectedFiles.filter((file) => file.service === sourceService),
     [selectedFiles, sourceService]
   );
 
-  const buildProgress = useMemo(() => {
-    return filesToTransfer.map((file) => {
+  const otherSelectionCount = selectedFiles.length - filesToTransfer.length;
+
+  const progressEntries = useMemo(() => (
+    filesToTransfer.map((file) => {
       const key = `${direction}:${file.id}`;
       const event = progressMap[key];
-      const percent = event?.progress ?? 0;
       return {
         file,
-        stage: event?.stage || 'oczekuje',
-        percent,
+        percent: event?.progress ?? 0,
+        stage: event?.stage || 'queued',
         error: event?.error || null
       };
-    });
-  }, [filesToTransfer, progressMap, direction]);
+    })
+  ), [filesToTransfer, progressMap, direction]);
 
-  const handleTransfer = async (options) => {
-    setTransferOptions(options);
-    setStatus(null);
-    setResults([]);
-    setTransferStartTime(Date.now());
+  const updateTransferOptions = (next) => {
+    setTransferOptions(next);
+  };
+
+  const updateTokenOverride = (service, value) => {
+    setTokenOverrides((prev) => ({ ...prev, [service]: value }));
+  };
+
+  const handleTransfer = async () => {
+    if (!filesToTransfer.length) {
+      setStatus({ text: 'Brak plików do transferu dla wybranego kierunku.', tone: 'warning' });
+      return;
+    }
+
+  setRunning(true);
+  setStatus(null);
+  setResults([]);
+  const runStartedAt = Date.now();
+  setStartedAt(runStartedAt);
     onTransferStart?.();
-    setRunning(true);
-    
-    const summaryItems = [];
-    const startedAt = Date.now();
 
-    // Dla każdego pliku:
-    for (const file of selectedFiles) {
+    const endpoint = direction === 'onedrive-to-gdrive' ? '/files/onedrive-to-gdrive' : '/files/gdrive-to-onedrive';
+  const summaryItems = [];
+
+    for (const file of filesToTransfer) {
       const body = {
         fileId: file.id,
         fileName: file.name,
         size: file.size,
-        isFolder: file.folder,
-        sourceToken: onedriveToken || undefined,
-        targetToken: gdriveToken || undefined,
+        isFolder: !!file.folder,
+        method,
         clientId,
-        ...options  // targetFolderId, addTimestamp, removeAfterTransfer
+        sourceToken: tokenOverrides[sourceService] || undefined,
+        targetToken: tokenOverrides[targetService] || undefined,
+        ...transferOptions
       };
 
       try {
-        const res = await fetch('/files/onedrive-to-gdrive', {
+        const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body)
         });
-        const data = await res.json();
-        
-        const entry = {
+        const payload = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(payload.error || 'Transfer API error');
+        }
+
+        const success = !!payload.success;
+        const resultEntry = {
           fileId: file.id,
           fileName: file.name,
-          success: !!data.success,
-          error: data.error || null,
-          elapsedMs: data.elapsedMs || 0
+          success,
+          error: success ? null : (payload.error || 'Unknown error'),
+          elapsedMs: payload.elapsedMs || 0,
+          direction
         };
-        
         summaryItems.push({
           id: file.id,
           name: file.name,
-          status: data.success ? 'success' : 'error',
-          error: data.error || null,
-          direction: 'onedrive-to-gdrive',
-          elapsedMs: data.elapsedMs || 0
+          status: success ? 'success' : 'error',
+          error: resultEntry.error,
+          direction,
+          elapsedMs: resultEntry.elapsedMs
         });
-        
-        setResults((prev) => [...prev, entry]);
+        setResults((prev) => [...prev, resultEntry]);
       } catch (err) {
         summaryItems.push({
           id: file.id,
           name: file.name,
           status: 'error',
           error: err.message,
-          direction: 'onedrive-to-gdrive',
+          direction,
           elapsedMs: 0
         });
-        setResults((prev) => [...prev, { 
-          fileId: file.id, 
-          fileName: file.name, 
-          success: false, 
-          error: err.message, 
-          elapsedMs: 0 
+        setResults((prev) => [...prev, {
+          fileId: file.id,
+          fileName: file.name,
+          success: false,
+          error: err.message,
+          elapsedMs: 0,
+          direction
         }]);
       }
     }
 
-    const elapsedTotal = Date.now() - startedAt;
     const summary = {
       success: summaryItems.every((item) => item.status === 'success'),
       items: summaryItems,
-      elapsedMs: elapsedTotal,
-      direction: 'onedrive-to-gdrive',
-      startedAt,
+      elapsedMs: Date.now() - runStartedAt,
+      direction,
+      startedAt: runStartedAt,
       finishedAt: Date.now()
     };
 
@@ -130,68 +144,84 @@ function TransferPanel({ selectedFiles = [], clientId, progressMap = {}, onTrans
     }
 
     setRunning(false);
-    setStatus(summary.success ? 'Transfer zakończony pomyślnie.' : 'Transfer ukończony z błędami.');
+    setStatus({
+      text: summary.success ? '✅ Transfer zakończony pomyślnie.' : '⚠️ Transfer ukończony z błędami.',
+      tone: summary.success ? 'success' : 'error'
+    });
+  };
+
+  const handleFolderSelect = (folder) => {
+    if (!folder) return;
+    setTransferOptions((prev) => ({ ...prev, targetFolderId: folder.id || 'root' }));
   };
 
   return (
     <div className="card">
-      <div className="card-header">Transfer</div>
+      <div className="card-header flex-between">
+        <span>🚚 Transfer</span>
+        <span className="muted">Źródło: {sourceService === 'onedrive' ? 'OneDrive' : 'Google Drive'} → Cel: {targetService === 'onedrive' ? 'OneDrive' : 'Google Drive'}</span>
+      </div>
       <div className="card-body">
         <TransferOptions
-          selectedFiles={selectedFiles}
-          onTransfer={handleTransfer}
+          direction={direction}
+          onDirectionChange={setDirection}
+          method={method}
+          onMethodChange={setMethod}
+          options={transferOptions}
+          onOptionsChange={updateTransferOptions}
           running={running}
+          filesCount={filesToTransfer.length}
+          otherSelectionCount={otherSelectionCount}
+          onTransfer={handleTransfer}
+          onBrowseTarget={() => setShowFolderPicker(true)}
+          tokenOverrides={tokenOverrides}
+          onTokenOverrideChange={updateTokenOverride}
+          sourceService={sourceService}
+          targetService={targetService}
         />
-        
-        {/* Progress bars */}
-        {selectedFiles.length > 0 && (
+
+        {progressEntries.length > 0 && (
           <div className="progress-section">
             <h4>Postęp transferu</h4>
             <div className="progress-list">
-              {selectedFiles.map(file => {
-                const progress = progressMap[file.id];
-                return (
-                  <div key={file.id} className="progress-item">
-                    <div className="progress-info">
-                      <span className="file-name">{file.name}</span>
-                      <span className="file-size">{file.size ? `${(file.size / 1024 / 1024).toFixed(1)} MB` : ''}</span>
-                    </div>
-                    <div className="progress-bar">
-                      <div 
-                        className={`progress-fill ${progress?.error ? 'error' : ''}`} 
-                        style={{ width: `${progress?.progress || 0}%` }}
-                      />
-                    </div>
-                    <div className="progress-text">
-                      {progress?.error ? `❌ ${progress.error}` : `${progress?.stage || 'oczekuje'} - ${progress?.progress || 0}%`}
-                    </div>
+              {progressEntries.map(({ file, percent, stage, error }) => (
+                <div key={file.id} className="progress-item">
+                  <div className="progress-info">
+                    <span className="file-name">{file.name}</span>
+                    <span className="file-size">{file.size ? `${(file.size / 1024 / 1024).toFixed(1)} MB` : file.folder ? 'folder' : ''}</span>
                   </div>
-                );
-              })}
+                  <div className="progress-bar">
+                    <div className={`progress-fill ${error ? 'error' : ''}`} style={{ width: `${percent}%` }} />
+                  </div>
+                  <div className="progress-text">
+                    {error ? `❌ ${error}` : `${stage} — ${Math.round(percent)}%`}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         )}
 
-        {/* Podsumowanie wyników */}
         {results.length > 0 && (
           <div className="summary-section">
             <h4>Podsumowanie</h4>
             <div className="summary-stats">
               <div className="stat-item">
-                <span className="stat-label">Przeniesionych:</span>
-                <span className="stat-value">{results.filter(r => r.success).length}/{results.length}</span>
+                <span className="stat-label">Sukcesy</span>
+                <span className="stat-value">{results.filter((r) => r.success).length}/{results.length}</span>
               </div>
               <div className="stat-item">
-                <span className="stat-label">Czas:</span>
-                <span className="stat-value">
-                  {transferStartTime ? ((Date.now() - transferStartTime) / 1000).toFixed(1) + 's' : '—'}
-                </span>
+                <span className="stat-label">Kierunek</span>
+                <span className="stat-value">{direction.replace('-', ' → ')}</span>
+              </div>
+              <div className="stat-item">
+                <span className="stat-label">Czas</span>
+                <span className="stat-value">{startedAt ? `${((Date.now() - startedAt) / 1000).toFixed(1)}s` : '—'}</span>
               </div>
             </div>
-            
             <div className="results-list">
-              {results.map((result, idx) => (
-                <div key={idx} className={`result-item ${result.success ? 'success' : 'error'}`}>
+              {results.map((result) => (
+                <div key={`${result.fileId}-${result.direction}`} className={`result-item ${result.success ? 'success' : 'error'}`}>
                   <span className="result-icon">{result.success ? '✅' : '❌'}</span>
                   <span className="result-name">{result.fileName}</span>
                   {result.error && <span className="result-error">({result.error})</span>}
@@ -203,11 +233,19 @@ function TransferPanel({ selectedFiles = [], clientId, progressMap = {}, onTrans
         )}
 
         {status && (
-          <div className={`status-message ${status.includes('pomyślnie') ? 'success' : 'error'}`}>
-            {status}
+          <div className={`status-message ${status.tone === 'success' ? 'success' : status.tone === 'error' ? 'error' : ''}`} style={{ marginTop: '16px' }}>
+            {status.text}
           </div>
         )}
       </div>
+
+      <FolderPickerModal
+        isOpen={showFolderPicker}
+        onClose={() => setShowFolderPicker(false)}
+        service={targetService}
+        token={tokenOverrides[targetService]}
+        onSelect={handleFolderSelect}
+      />
     </div>
   );
 }

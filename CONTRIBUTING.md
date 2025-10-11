@@ -91,22 +91,22 @@ Fixes #123
 ### Priorytety rozwoju
 
 **High Priority:**
-- 🐛 Bug fixes
-- 🔒 Security improvements
-- 📝 Documentation improvements
-- ✅ Test coverage
+- 🐛 Bug fixes i regresje po zmianach UI/transferów
+- ✅ Automatyczne testy (folder transfer, config encryption, notifications)
+- 🔒 Security & privacy (rotacja kluczy, audyty zależności)
+- 📚 Dokumentacja i przykłady konfiguracji produkcyjnej
 
 **Medium Priority:**
-- ⚡ Performance optimizations
-- 🎨 UI/UX enhancements
-- 📧 Email notifications
-- 🔔 Push notifications
+- ⚙️ Kolejkowanie / wznawianie transferów i możliwość anulowania
+- 📈 Rozbudowa panelu statystyk (historia, eksport raportów)
+- � Usprawnienia powiadomień (unsubscribe, test payloads, retry logic)
+- 🌐 Dostępność i lokalizacja interfejsu
 
 **Nice to Have:**
-- 📊 Statistics panel
-- 🖼️ File preview
-- 📁 Folder tree navigation
-- ⬆️ Drag & drop upload
+- �️ Zaplanowane transfery i automatyczna synchronizacja
+- 🖼️ Zaawansowany podgląd plików (miniatury, streaming video)
+- 📁 Porównanie struktur oraz wykrywanie duplikatów
+- 🤝 Integracje z dodatkowymi usługami chmurowymi
 
 ## Zgłaszanie błędów
 

@@ -2,6 +2,12 @@
 
 ## 1. Przygotowanie środowiska
 
+### Szybkie testy regresyjne
+```bash
+npm test
+```
+Skrypt automatycznie uruchamia backend w trybie `TEST_MODE` na dedykowanych portach, wykonuje testy API, integracyjne oraz test przechowywania tokenów, a następnie sprząta instancję serwera.
+
 ### Sprawdź klucze VAPID
 ```bash
 cat backend/.vapid-keys.json

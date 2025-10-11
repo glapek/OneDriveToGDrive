@@ -124,6 +124,18 @@ router.get('/config/load', (req, res) => {
   }
 });
 
+router.get('/config/current', (req, res) => {
+  try {
+    const data = config.getCurrentConfig();
+    if (!data) {
+      return res.json({ success: false, data: null });
+    }
+    res.json({ success: true, data });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // Delete encrypted config
 router.post('/config/delete', async (req, res) => {
   try {

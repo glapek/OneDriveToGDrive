@@ -1,46 +1,81 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 
-export default function SettingsModal({ isOpen, onClose, config: _config, onSave }) {
+export default function SettingsModal({ isOpen, onClose, config: initialConfig, onSave, onConfigLoaded }) {
 	const [activeTab, setActiveTab] = useState('general');
 	const [loading, setLoading] = useState(false);
+	const [saving, setSaving] = useState(false);
 	const [formData, setFormData] = useState({
 		passphrase: '',
 		onedrive: { clientId: '', clientSecret: '' },
 		gdrive: { clientId: '', clientSecret: '' },
-		email: {
-			enabled: false,
-			host: '',
-			port: 587,
-			secure: false,
-			user: '',
-			pass: '',
-			from: '',
-			to: ''
-		},
-		push: {
-			enabled: false,
-			publicKey: '',
-			privateKey: '',
-			subject: 'mailto:admin@example.com'
+		notifications: {
+			email: {
+				enabled: false,
+				host: '',
+				port: 587,
+				secure: false,
+				user: '',
+				pass: '',
+				from: '',
+				to: ''
+			},
+			push: {
+				enabled: false,
+				publicKey: '',
+				privateKey: '',
+				subject: 'mailto:admin@example.com'
+			}
 		}
 	});
 
+	const mergeConfig = (config) => {
+		if (!config) return;
+		setFormData(prev => ({
+			...prev,
+			onedrive: { ...prev.onedrive, ...(config.onedrive || {}) },
+			gdrive: { ...prev.gdrive, ...(config.gdrive || {}) },
+			notifications: {
+				email: {
+					...prev.notifications.email,
+					...((config.notifications && config.notifications.email) || {})
+				},
+				push: {
+					...prev.notifications.push,
+					...((config.notifications && config.notifications.push) || {})
+				}
+			}
+		}));
+	};
+
+	useEffect(() => {
+		if (!isOpen) return;
+		mergeConfig(initialConfig);
+	}, [initialConfig, isOpen]);
+
 	const loadCurrentConfig = async () => {
+		if (!formData.passphrase) {
+			alert('⚠️ Enter passphrase to decrypt current configuration.');
+			return;
+		}
 		setLoading(true);
 		try {
-			const res = await fetch('/auth/config');
-			if (res.ok) {
-				const config = await res.json();
-				setFormData(prev => ({
-					...prev,
-					...config,
-					passphrase: '' // Don't show passphrase
-				}));
-				alert('✅ Configuration loaded successfully');
-			} else {
-				alert('❌ Failed to load configuration');
+			const res = await fetch('/auth/config/load', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ passphrase: formData.passphrase })
+			});
+			if (!res.ok) {
+				const payload = await res.json().catch(() => ({}));
+				throw new Error(payload.error || 'Failed to load configuration');
 			}
+			const payload = await res.json();
+			if (!payload.success || !payload.data) {
+				throw new Error('Invalid passphrase or configuration is empty');
+			}
+			mergeConfig(payload.data);
+			onConfigLoaded?.(payload.data);
+			alert('✅ Configuration loaded successfully');
 		} catch (err) {
 			alert('❌ Error loading configuration: ' + err.message);
 		} finally {
@@ -63,8 +98,22 @@ export default function SettingsModal({ isOpen, onClose, config: _config, onSave
 	};
 
 	const handleSave = async () => {
-		await onSave(formData);
-		onClose();
+		if (!formData.passphrase) {
+			alert('⚠️ Enter passphrase to encrypt configuration.');
+			return;
+		}
+		setSaving(true);
+		try {
+			const result = await onSave(formData);
+			if (result?.success) {
+				onConfigLoaded?.(result.data || null);
+				onClose();
+			}
+		} catch (err) {
+			alert('❌ Save failed: ' + err.message);
+		} finally {
+			setSaving(false);
+		}
 	};
 
 	if (!isOpen) return null;
@@ -183,13 +232,13 @@ export default function SettingsModal({ isOpen, onClose, config: _config, onSave
 								<input
 									type="checkbox"
 									className="checkbox"
-									checked={formData.email.enabled}
-									onChange={e => updateField('email.enabled', e.target.checked)}
+									checked={formData.notifications.email.enabled}
+									onChange={e => updateField('notifications.email.enabled', e.target.checked)}
 								/>
 								<span>Enable Email Notifications</span>
 							</div>
 
-							{formData.email.enabled && (
+							{formData.notifications.email.enabled && (
 								<>
 									<div className="grid grid-2">
 										<div className="input-group">
@@ -197,8 +246,8 @@ export default function SettingsModal({ isOpen, onClose, config: _config, onSave
 											<input
 												className="input"
 												placeholder="smtp.gmail.com"
-												value={formData.email.host}
-												onChange={e => updateField('email.host', e.target.value)}
+												value={formData.notifications.email.host}
+												onChange={e => updateField('notifications.email.host', e.target.value)}
 											/>
 										</div>
 										<div className="input-group">
@@ -207,8 +256,8 @@ export default function SettingsModal({ isOpen, onClose, config: _config, onSave
 												type="number"
 												className="input"
 												placeholder="587"
-												value={formData.email.port}
-												onChange={e => updateField('email.port', Number(e.target.value))}
+												value={formData.notifications.email.port}
+												onChange={e => updateField('notifications.email.port', Number(e.target.value))}
 											/>
 										</div>
 									</div>
@@ -217,8 +266,8 @@ export default function SettingsModal({ isOpen, onClose, config: _config, onSave
 										<input
 											type="checkbox"
 											className="checkbox"
-											checked={formData.email.secure}
-											onChange={e => updateField('email.secure', e.target.checked)}
+											checked={formData.notifications.email.secure}
+											onChange={e => updateField('notifications.email.secure', e.target.checked)}
 										/>
 										<span>Use TLS/SSL</span>
 									</div>
@@ -229,8 +278,8 @@ export default function SettingsModal({ isOpen, onClose, config: _config, onSave
 											<input
 												className="input"
 												placeholder="your@email.com"
-												value={formData.email.user}
-												onChange={e => updateField('email.user', e.target.value)}
+												value={formData.notifications.email.user}
+												onChange={e => updateField('notifications.email.user', e.target.value)}
 											/>
 										</div>
 										<div className="input-group">
@@ -239,8 +288,8 @@ export default function SettingsModal({ isOpen, onClose, config: _config, onSave
 												type="password"
 												className="input"
 												placeholder="SMTP password"
-												value={formData.email.pass}
-												onChange={e => updateField('email.pass', e.target.value)}
+												value={formData.notifications.email.pass}
+												onChange={e => updateField('notifications.email.pass', e.target.value)}
 											/>
 										</div>
 									</div>
@@ -251,8 +300,8 @@ export default function SettingsModal({ isOpen, onClose, config: _config, onSave
 											<input
 												className="input"
 												placeholder="noreply@example.com"
-												value={formData.email.from}
-												onChange={e => updateField('email.from', e.target.value)}
+												value={formData.notifications.email.from}
+												onChange={e => updateField('notifications.email.from', e.target.value)}
 											/>
 										</div>
 										<div className="input-group">
@@ -260,8 +309,8 @@ export default function SettingsModal({ isOpen, onClose, config: _config, onSave
 											<input
 												className="input"
 												placeholder="admin@example.com"
-												value={formData.email.to}
-												onChange={e => updateField('email.to', e.target.value)}
+												value={formData.notifications.email.to}
+												onChange={e => updateField('notifications.email.to', e.target.value)}
 											/>
 										</div>
 									</div>
@@ -276,13 +325,13 @@ export default function SettingsModal({ isOpen, onClose, config: _config, onSave
 								<input
 									type="checkbox"
 									className="checkbox"
-									checked={formData.push.enabled}
-									onChange={e => updateField('push.enabled', e.target.checked)}
+									checked={formData.notifications.push.enabled}
+									onChange={e => updateField('notifications.push.enabled', e.target.checked)}
 								/>
 								<span>Enable Push Notifications</span>
 							</div>
 
-							{formData.push.enabled && (
+							{formData.notifications.push.enabled && (
 								<>
 									<div className="input-group">
 										<label className="input-label">VAPID Public Key</label>
@@ -290,8 +339,8 @@ export default function SettingsModal({ isOpen, onClose, config: _config, onSave
 											className="input"
 											rows="2"
 											placeholder="BA32oM4q..."
-											value={formData.push.publicKey}
-											onChange={e => updateField('push.publicKey', e.target.value)}
+											value={formData.notifications.push.publicKey}
+											onChange={e => updateField('notifications.push.publicKey', e.target.value)}
 										/>
 									</div>
 									<div className="input-group">
@@ -300,8 +349,8 @@ export default function SettingsModal({ isOpen, onClose, config: _config, onSave
 											className="input"
 											rows="2"
 											placeholder="J38HXhTr..."
-											value={formData.push.privateKey}
-											onChange={e => updateField('push.privateKey', e.target.value)}
+											value={formData.notifications.push.privateKey}
+											onChange={e => updateField('notifications.push.privateKey', e.target.value)}
 										/>
 									</div>
 									<div className="input-group">
@@ -309,8 +358,8 @@ export default function SettingsModal({ isOpen, onClose, config: _config, onSave
 										<input
 											className="input"
 											placeholder="mailto:admin@example.com"
-											value={formData.push.subject}
-											onChange={e => updateField('push.subject', e.target.value)}
+											value={formData.notifications.push.subject}
+											onChange={e => updateField('notifications.push.subject', e.target.value)}
 										/>
 									</div>
 								</>
@@ -326,8 +375,8 @@ export default function SettingsModal({ isOpen, onClose, config: _config, onSave
 					<button className="btn btn-ghost" onClick={loadCurrentConfig} disabled={loading}>
 						{loading ? 'Loading...' : '📥 Load Current Config'}
 					</button>
-					<button className="btn btn-primary" onClick={handleSave}>
-						Save Settings
+					<button className="btn btn-primary" onClick={handleSave} disabled={saving}>
+						{saving ? 'Saving…' : 'Save Settings'}
 					</button>
 				</div>
 			</div>
@@ -338,6 +387,7 @@ export default function SettingsModal({ isOpen, onClose, config: _config, onSave
 SettingsModal.propTypes = {
 	isOpen: PropTypes.bool.isRequired,
 	onClose: PropTypes.func.isRequired,
-	config: PropTypes.object,
-	onSave: PropTypes.func.isRequired
+				config: PropTypes.object,
+				onSave: PropTypes.func.isRequired,
+				onConfigLoaded: PropTypes.func
 };

@@ -66,7 +66,6 @@ function FileList({ onSelectionChange, selectedFiles = [], onPreview, clientId, 
   }, [filterText, files]);
 
   const toggle = (file) => {
-    if (file.folder) return;
     const exists = selectionRef.current.find((s) => s.id === file.id && s.service === file.service);
     let next;
     if (exists) next = selectionRef.current.filter((s) => !(s.id === file.id && s.service === file.service));
@@ -75,7 +74,7 @@ function FileList({ onSelectionChange, selectedFiles = [], onPreview, clientId, 
   };
 
   const handleSelectAll = () => {
-    const selectable = filteredFiles.filter((f) => !f.folder);
+    const selectable = filteredFiles;
     const others = selectionRef.current.filter((f) => f.service !== service);
     onSelectionChange?.([...others, ...selectable]);
   };
@@ -220,7 +219,7 @@ function FileList({ onSelectionChange, selectedFiles = [], onPreview, clientId, 
       </div>
 
       <div className="muted" style={{ marginTop: '8px' }}>
-        Zaznaczono: <strong className="selected-count">{selectionRef.current.filter((f) => f.service === service).length}</strong> / {filteredFiles.filter((f) => !f.folder).length} (widoczne pliki)
+        Zaznaczono: <strong className="selected-count">{selectionRef.current.filter((f) => f.service === service).length}</strong> / {filteredFiles.length} (widoczne elementy)
       </div>
 
       {error && <div className="card error" style={{ marginTop: '12px' }}>Błąd: {error}</div>}
@@ -237,7 +236,7 @@ function FileList({ onSelectionChange, selectedFiles = [], onPreview, clientId, 
               <li key={file.id} className={file.folder ? 'folder' : ''}>
                 <div className="file-row">
                   <div className="file-main">
-                    <input type="checkbox" onChange={() => toggle(file)} checked={checked} disabled={file.folder} />
+                    <input type="checkbox" onChange={() => toggle(file)} checked={checked} />
                     <button className="file-name" onClick={() => (file.folder ? enterFolder(file) : handlePreview(file))}>
                       {file.name}
                     </button>

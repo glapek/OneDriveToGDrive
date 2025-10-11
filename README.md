@@ -1,5 +1,10 @@
 # OneDrive ↔ Google Drive Transfer
 
+[![CI](https://github.com/glapek/OneDriveToGDrive/actions/workflows/ci.yml/badge.svg)](https://github.com/glapek/OneDriveToGDrive/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Node.js Version](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen)](https://nodejs.org)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+
 Aplikacja webowa do transferu plików pomiędzy OneDrive Personal a Google Drive z pełnym OAuth 2.0 flow, encrypted storage, i modern Apple-inspired UI.
 
 ## 📚 Dokumentacja
@@ -239,14 +244,14 @@ Aplikacja używa **AES-256-GCM encryption** z scrypt key derivation do bezpieczn
 - **Konfiguracji (CLIENT_IDs):** plik `backend/.config.enc`
 - **Tokenów dostępowych:** plik `backend/.tokens.enc`
 
-Oba pliki są szyfrowane tym samym passphrase, które ustawiasz w ConfigPanel.
+Oba pliki są szyfrowane tym samym passphrase, które definiujesz w zakładce **General** w oknie ustawień (⚙️ w nagłówku aplikacji).
 
 ### Workflow
 
-1. **Zapisz CLIENT_IDs:** 
-   - W UI `ConfigPanel` → wpisz CLIENT_IDs + passphrase → "Zapisz konfigurację"
-   - Config zostanie zaszyfrowany i zapisany w `backend/.config.enc`
-   - Passphrase zostanie użyty również do szyfrowania tokenów
+1. **Zapisz konfigurację:** 
+   - Kliknij przycisk **⚙️ Settings** w nagłówku, ustaw passphrase w zakładce *General* i wprowadź identyfikatory w zakładce *OAuth*
+   - Po kliknięciu **Save Settings** konfiguracja zostanie zaszyfrowana i zapisana w `backend/.config.enc`
+   - Ten sam passphrase będzie używany do szyfrowania tokenów
 
 2. **Zaloguj się przez OAuth lub API token:**
    - Kliknij "OAuth login" (pełny OAuth flow z refresh tokens)
@@ -259,27 +264,28 @@ Oba pliki są szyfrowane tym samym passphrase, które ustawiasz w ConfigPanel.
    - Tokeny wygasają zgodnie z `expires_at` (sprawdzane przez `isTokenExpired()`)
 
 4. **Usuń konfigurację:**
-   - Przycisk "Usuń konfigurację" w ConfigPanel usuwa CONFIG + TOKENY
-   - Lub użyj `POST /auth/tokens/clear` aby usunąć tylko tokeny
+   - Użyj `POST /auth/config/delete`, aby usunąć zaszyfrowaną konfigurację (również czyści tokeny)
+   - Użyj `POST /auth/tokens/clear`, aby usunąć tylko tokeny
 
 5. **Status tokenów:**
-   - Przycisk "Pokaż status tokenów" lub `GET /auth/tokens`
-   - HealthPanel pokazuje live status (co 5s)
+   - Panel **Connections** pokazuje badge dla OneDrive/Google i przycisk `🔄 Refresh`
+   - Możesz również wywołać `GET /auth/tokens`
+   - HealthPanel odświeża status backendu i tokenów co 5s
 
 ## Testy
 
 ```bash
-# Testy API (wymaga backend w TEST_MODE)
-TEST_MODE=true node tests/test.js
-
-# Testy integracyjne (config + tokens)
-TEST_MODE=true node tests/integration.test.js
-
-# Testy encrypted token storage
-node tests/test-token-storage.js
-
-# Wszystkie testy
+# Pełny pakiet (uruchamia backend w trybie TEST_MODE na dedykowanych portach)
 npm test
+
+# Testy API z istniejącym backendem (np. gdy masz już lokalny serwer)
+TEST_BASE_URL=http://127.0.0.1:3001 node tests/test.js
+
+# Testy integracyjne z istniejącym backendem
+TEST_BASE_URL=http://127.0.0.1:3001 node tests/integration.test.js
+
+# Testy encrypted token storage (bez backendu)
+node tests/test-token-storage.js
 ```
 
 ## Struktura projektu
@@ -291,7 +297,7 @@ OneDriveToGDrive/
 │   ├── config.js                  # Encrypted config storage (AES-256)
 │   ├── encryptedTokenStorage.js   # Encrypted token storage (AES-256)
 │   ├── routes/
-│   │   ├── auth.js                # OAuth + token endpoints
+│   │   ├── auth.js                # OAuth + token/config endpoints
 │   │   └── files.js               # List + transfer endpoints
 │   └── services/
 │       ├── onedrive.js            # Microsoft Graph API client
@@ -299,16 +305,23 @@ OneDriveToGDrive/
 ├── frontend/
 │   ├── src/
 │   │   ├── App.jsx                # Main app component
-│   │   ├── ErrorBoundary.jsx      # Error handler
+│   │   ├── ErrorBoundary.jsx      # UI fallback for runtime errors
+│   │   ├── main.jsx               # Vite entry mounting App
 │   │   ├── components/
-│   │   │   ├── ConfigPanel.jsx    # Save/load CLIENT_IDs
-│   │   │   ├── LoginForm.jsx      # OAuth + API token login
-│   │   │   ├── FileList.jsx       # Multi-select file list
-│   │   │   ├── SelectedPanel.jsx  # Shows selected files
-│   │   │   ├── TransferPanel.jsx  # Execute transfers
-│   │   │   └── HealthPanel.jsx    # Backend status
-│   │   └── styles.css             # Global styles
-│   └── vite.config.js             # Vite proxy config
+│   │   │   ├── LoginForm.jsx          # OAuth + API token login
+│   │   │   ├── FileList.jsx           # Unified file/folder browser
+│   │   │   ├── SelectedPanel.jsx      # Summary of current selection
+│   │   │   ├── TransferPanel.jsx      # Transfer execution + summary
+│   │   │   ├── TransferOptions.jsx    # Direction and advanced options
+│   │   │   ├── FolderPickerModal.jsx  # Target folder chooser
+│   │   │   ├── SettingsModal.jsx      # Encrypted config + notifications
+│   │   │   ├── SSLSetupWizard.jsx     # HTTPS certificate helper
+│   │   │   ├── StatisticsPanel.jsx    # Transfer statistics
+│   │   │   ├── HealthPanel.jsx        # Backend & token status
+│   │   │   └── ThemeToggle.jsx        # Light/dark theme switch
+│   │   ├── styles-modern.css          # Global design system
+│   │   └── styles.css                 # Legacy styles (deprecated)
+│   └── vite.config.js                 # Vite proxy config
 ├── tests/
 │   ├── test.js                    # API tests
 │   ├── integration.test.js        # Integration tests

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import './styles-modern.css';
 import LoginForm from './components/LoginForm';
 import FileList from './components/FileList';
@@ -28,6 +28,7 @@ function App() {
   const [statsToken, setStatsToken] = useState(0);
   const [showSSLWizard, setShowSSLWizard] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [configSnapshot, setConfigSnapshot] = useState(null);
   const [clientId, setClientId] = useState(() => {
     if (typeof window === 'undefined') return generateClientId();
     const existing = window.localStorage.getItem(STORAGE_KEY);
@@ -119,8 +120,8 @@ function App() {
   }, []);
 
   const setupPushNotifications = useCallback(async () => {
-  if (typeof window === 'undefined') return;
-  if (!('serviceWorker' in navigator) || !('PushManager' in window) || typeof Notification === 'undefined') return;
+    if (typeof window === 'undefined') return;
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || typeof Notification === 'undefined') return;
     try {
       const registration = await navigator.serviceWorker.register('/service-worker.js');
       const permission = await Notification.requestPermission();
@@ -131,9 +132,9 @@ function App() {
       const { publicKey } = await response.json();
       if (!publicKey) return;
 
-  const convertedKey = urlBase64ToUint8Array(publicKey);
-  const existingSub = await registration.pushManager.getSubscription();
-  const sub = existingSub || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: convertedKey });
+      const convertedKey = urlBase64ToUint8Array(publicKey);
+      const existingSub = await registration.pushManager.getSubscription();
+      const sub = existingSub || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: convertedKey });
       await fetch('/notifications/push/subscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -145,8 +146,9 @@ function App() {
   }, [urlBase64ToUint8Array]);
 
   useEffect(() => {
+    if (!configSnapshot?.notifications?.push?.enabled) return;
     setupPushNotifications();
-  }, [setupPushNotifications]);
+  }, [configSnapshot?.notifications?.push?.enabled, setupPushNotifications]);
 
   // SSL Setup Wizard przy pierwszym uruchomieniu
   useEffect(() => {
@@ -156,74 +158,112 @@ function App() {
     }
   }, []);
 
-  const handleSaveSettings = async (formData) => {
-    try {
-      const res = await fetch('/auth/config', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
-      });
-      
-      if (res.ok) {
-        alert('✅ Settings saved!');
-        
-        // Jeśli push notifications włączone, setup subscription
-        if (formData.push.enabled) {
-          await setupPushNotifications();
+  useEffect(() => {
+    const fetchCurrentConfig = async () => {
+      try {
+        const res = await fetch('/auth/config/current');
+        if (!res.ok) return;
+        const payload = await res.json();
+        if (payload.success && payload.data) {
+          setConfigSnapshot(payload.data);
         }
+      } catch (err) {
+        console.warn('Config fetch failed:', err.message);
       }
-    } catch (err) {
-      alert('❌ Save failed: ' + err.message);
+    };
+    fetchCurrentConfig();
+  }, []);
+
+  const handleSaveSettings = async (formState) => {
+    const { passphrase, onedrive, gdrive, notifications } = formState;
+    const payload = {
+      passphrase,
+      data: {
+        onedrive,
+        gdrive,
+        notifications
+      }
+    };
+
+    const res = await fetch('/auth/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    const responseData = await res.json().catch(() => ({}));
+    if (!res.ok || !responseData.success) {
+      throw new Error(responseData.error || 'Failed to save configuration');
     }
+
+    setConfigSnapshot(payload.data);
+
+    if (payload.data.notifications?.push?.enabled) {
+      await setupPushNotifications();
+    }
+
+    alert('✅ Settings saved!');
+    return { success: true, data: payload.data };
   };
 
+  const handleConfigLoaded = useCallback((data) => {
+    if (data) {
+      setConfigSnapshot(data);
+    }
+  }, []);
+
   return (
-    <div>
-      {/* HEADER */}
-      <div style={{ textAlign: 'center', marginBottom: '2em', padding: '1em' }}>
-        <h1 style={{ margin: '0 0 0.5em 0', fontSize: '2em', fontWeight: '600' }}>
-          OneDrive ↔ Google Drive Transfer
-        </h1>
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '1em', alignItems: 'center' }}>
-          {wsStatus === 'connected' && (
-            <span className="badge badge-success">WS Online</span>
-          )}
-          <button 
-            className="btn btn-secondary"
-            onClick={() => setShowSettings(true)}
-          >
-            ⚙️ Settings
-          </button>
+    <div className="app-shell">
+      <ThemeToggle />
+
+      <header className="header">
+        <div className="header-content">
+          <div>
+            <h1>OneDrive ↔ Google Drive Bridge</h1>
+            <p className="muted" style={{ marginTop: '4px' }}>Synchronize files between Microsoft OneDrive and Google Drive securely.</p>
+          </div>
+          <div className="header-actions">
+            <span className={`badge ${wsStatus === 'connected' ? 'badge-success' : 'badge-warning'}`}>
+              {wsStatus === 'connected' ? 'WS Connected' : 'WS Offline'}
+            </span>
+            <button
+              className="btn btn-secondary"
+              onClick={() => setShowSettings(true)}
+            >
+              ⚙️ Settings
+            </button>
+          </div>
         </div>
-      </div>
+      </header>
 
-      <div className="app-layout">
-      {/* LEFT COLUMN */}
-      <div className="left-col">
-        <LoginForm />
-        <StatisticsPanel refreshToken={statsToken} />
-      </div>
+      <main className="container">
+        <div className="app-layout">
+          <div className="left-col">
+            <LoginForm />
+            <HealthPanel />
+            <StatisticsPanel refreshToken={statsToken} />
+          </div>
 
-      {/* RIGHT COLUMN */}
-      <div className="right-col">
-        <FileList
-          clientId={clientId}
-          selectedFiles={selectedFiles}
-          onSelectionChange={setSelectedFiles}
-          onPreview={setPreviewFile}
-          onUploadComplete={handleRefreshStats}
-        />
-        <SelectedPanel files={selectedFiles} onClear={clearSelected} />
-        <TransferPanel
-          clientId={clientId}
-          selectedFiles={selectedFiles}
-          progressMap={progressMap}
-          onTransferStart={handleTransferStart}
-          onSummarySent={handleRefreshStats}
-        />
-      </div>
+          <div className="right-col">
+            <FileList
+              clientId={clientId}
+              selectedFiles={selectedFiles}
+              onSelectionChange={setSelectedFiles}
+              onPreview={setPreviewFile}
+              onUploadComplete={handleRefreshStats}
+            />
+            <SelectedPanel files={selectedFiles} onClear={clearSelected} />
+            <TransferPanel
+              clientId={clientId}
+              selectedFiles={selectedFiles}
+              progressMap={progressMap}
+              onTransferStart={handleTransferStart}
+              onSummarySent={handleRefreshStats}
+            />
+          </div>
+        </div>
+      </main>
 
-      {/* MODALS */}
       {showSSLWizard && (
         <SSLSetupWizard
           onComplete={() => {
@@ -241,36 +281,13 @@ function App() {
         <SettingsModal
           isOpen={showSettings}
           onClose={() => setShowSettings(false)}
-          config={{}}  // TODO: load current config
+          config={configSnapshot}
           onSave={handleSaveSettings}
+          onConfigLoaded={handleConfigLoaded}
         />
       )}
 
       <PreviewModal file={previewFile} onClose={() => setPreviewFile(null)} />
-
-      {/* MODALS */}
-      {showSSLWizard && (
-        <SSLSetupWizard
-          onComplete={() => {
-            localStorage.setItem('ssl-setup-complete', 'true');
-            setShowSSLWizard(false);
-          }}
-          onSkip={() => {
-            localStorage.setItem('ssl-setup-complete', 'true');
-            setShowSSLWizard(false);
-          }}
-        />
-      )}
-
-      {showSettings && (
-        <SettingsModal
-          isOpen={showSettings}
-          onClose={() => setShowSettings(false)}
-          config={{}}  // TODO: load current config
-          onSave={handleSaveSettings}
-        />
-      )}
-    </div>
     </div>
   );
 }
