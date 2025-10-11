@@ -154,9 +154,29 @@ router.post('/config/delete', async (req, res) => {
 router.get('/onedrive/callback', async (req, res) => {
   const code = req.query.code;
   const error = req.query.error;
+  const errorDescription = req.query.error_description;
   
   if (error) {
-    return res.send(`❌ Błąd autoryzacji OneDrive: ${error}`);
+    console.error(`OneDrive OAuth error: ${error}`, errorDescription);
+    
+    // server_error często oznacza problem z konfiguracją Azure AD
+    if (error === 'server_error') {
+      return res.send(`
+        <h1>⚠️ OneDrive OAuth Warning</h1>
+        <p><strong>Błąd:</strong> ${error}</p>
+        <p><strong>Opis:</strong> ${errorDescription || 'Brak opisu'}</p>
+        <h2>Możliwe przyczyny:</h2>
+        <ul>
+          <li>Nieprawidłowy Redirect URI w Azure Portal (musi być dokładnie: http://localhost:3001/auth/onedrive/callback)</li>
+          <li>Brakujące uprawnienia API w rejestracji aplikacji Azure AD</li>
+          <li>Wymagane uprawnienia: Files.Read, Files.ReadWrite, offline_access</li>
+          <li>Czasowy problem z serwerami Microsoft - spróbuj ponownie za chwilę</li>
+        </ul>
+        <p><a href="/">Powrót do aplikacji</a></p>
+      `);
+    }
+    
+    return res.send(`❌ Błąd autoryzacji OneDrive: ${error} - ${errorDescription || 'Brak opisu'}`);
   }
   
   if (!code) {

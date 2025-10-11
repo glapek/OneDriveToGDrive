@@ -263,8 +263,21 @@ async function getFileStream(fileId, token) {
   }
   
   const client = getClient(accessToken);
-  const stream = await client.api(`/me/drive/items/${fileId}/content`).getStream();
-  return stream;
+  // Microsoft Graph Client .getStream() returns a Response stream, need to convert to Node.js stream
+  const response = await client.api(`/me/drive/items/${fileId}/content`).getStream();
+  
+  // Convert web stream to Node.js stream
+  const { Readable } = require('stream');
+  if (response.body && typeof response.body.pipe === 'function') {
+    // Already a Node.js stream
+    return response.body;
+  } else if (response.body) {
+    // Web ReadableStream - convert to Node.js stream
+    return Readable.fromWeb(response.body);
+  } else {
+    // Fallback: response itself might be a stream
+    return Readable.fromWeb(response);
+  }
 }
 
 async function downloadFileToTemp(fileId, token) {
@@ -281,13 +294,26 @@ async function downloadFileToTemp(fileId, token) {
   }
   
   const client = getClient(accessToken);
-  const stream = await client.api(`/me/drive/items/${fileId}/content`).getStream();
+  const response = await client.api(`/me/drive/items/${fileId}/content`).getStream();
   const tempPath = path.join(__dirname, '../temp', `${fileId}.tmp`);
   const writeStream = fs.createWriteStream(tempPath);
+  
+  // Convert web stream to Node.js stream if needed
+  const { Readable } = require('stream');
+  let stream;
+  if (response.body && typeof response.body.pipe === 'function') {
+    stream = response.body;
+  } else if (response.body) {
+    stream = Readable.fromWeb(response.body);
+  } else {
+    stream = Readable.fromWeb(response);
+  }
+  
   await new Promise((resolve, reject) => {
     stream.pipe(writeStream);
     stream.on('end', resolve);
     stream.on('error', reject);
+    writeStream.on('error', reject);
   });
   return tempPath;
 }

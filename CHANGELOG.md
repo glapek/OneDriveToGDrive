@@ -5,7 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.0] - 2025-10-11
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
+
+## [1.0.1] - 2025-01-11
+
+### Fixed
+- **Stream Compatibility**: Fixed "stream.pipe is not a function" error by converting Microsoft Graph Client Response streams to Node.js streams using `Readable.fromWeb()`
+- **OAuth Error Handling**: Improved OneDrive OAuth callback error reporting with detailed troubleshooting information for `server_error` (Azure AD configuration issues)
+- **Stream Error Handling**: Added proper error handling for write streams in `downloadFileToTemp()` function
+
+## [1.0.0] - 2025-01-11
 
 ### Added
 
