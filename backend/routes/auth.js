@@ -152,6 +152,7 @@ router.post('/config/delete', async (req, res) => {
 
 // Callback OAuth OneDrive
 router.get('/onedrive/callback', async (req, res) => {
+  console.log('Incoming OneDrive callback', { query: req.query });
   const code = req.query.code;
   const error = req.query.error;
   const errorDescription = req.query.error_description;
@@ -217,6 +218,7 @@ router.get('/onedrive/callback', async (req, res) => {
 
 // Callback OAuth Google Drive
 router.get('/gdrive/callback', async (req, res) => {
+  console.log('Incoming GDrive callback', { query: req.query });
   const code = req.query.code;
   const error = req.query.error;
   

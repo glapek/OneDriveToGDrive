@@ -5,7 +5,9 @@ const path = require('path');
 
 const configModule = require('../config');
 const encryptedTokenStorage = require('../encryptedTokenStorage');
-const REDIRECT_URI = 'http://localhost:3001/auth/gdrive/callback';
+const USE_HTTPS = process.env.USE_HTTPS === 'true';
+const PORT = process.env.PORT || 3001;
+const REDIRECT_URI = `${USE_HTTPS ? 'https' : 'http'}://localhost:${PORT}/auth/gdrive/callback`;
 const SCOPES = ['https://www.googleapis.com/auth/drive'];
 
 function getOAuthUrl() {
