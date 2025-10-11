@@ -6,6 +6,8 @@ function FolderPickerModal({ isOpen, onClose, service, token, onSelect }) {
   const [folders, setFolders] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [newFolderName, setNewFolderName] = useState('');
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -50,6 +52,47 @@ function FolderPickerModal({ isOpen, onClose, service, token, onSelect }) {
     onClose?.();
   };
 
+  const createNewFolder = async () => {
+    if (!newFolderName.trim()) {
+      setError('Nazwa folderu nie może być pusta');
+      return;
+    }
+    
+    setCreating(true);
+    setError(null);
+    
+    try {
+      const res = await fetch(`/files/${service}/create-folder`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          folderName: newFolderName.trim(),
+          parentFolderId: currentFolder.id || 'root',
+          token
+        })
+      });
+      
+      if (!res.ok) {
+        const errData = await res.json();
+        throw new Error(errData.error || 'Nie udało się utworzyć folderu');
+      }
+      
+      const data = await res.json();
+      const newFolder = { id: data.folderId, name: newFolderName.trim() };
+      
+      // Dodaj nowy folder do listy
+      setFolders(prev => [...prev, newFolder]);
+      setNewFolderName('');
+      
+      // Opcjonalnie: automatycznie wejdź do nowo utworzonego folderu
+      enterFolder(newFolder);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setCreating(false);
+    }
+  };
+
   const serviceLabel = service === 'onedrive' ? 'OneDrive' : 'Google Drive';
 
   if (!isOpen) return null;
@@ -92,8 +135,32 @@ function FolderPickerModal({ isOpen, onClose, service, token, onSelect }) {
               ))}
             </ul>
           )}
+          
+          {/* Sekcja tworzenia nowego folderu */}
+          <div style={{ marginTop: '16px', padding: '12px', border: '1px solid #333', borderRadius: '6px', backgroundColor: '#1a1a1a' }}>
+            <div style={{ marginBottom: '8px', fontWeight: '500' }}>➕ Utwórz nowy folder</div>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <input
+                type="text"
+                className="input"
+                placeholder="Nazwa nowego folderu"
+                value={newFolderName}
+                onChange={(e) => setNewFolderName(e.target.value)}
+                onKeyPress={(e) => e.key === 'Enter' && createNewFolder()}
+                disabled={creating}
+                style={{ flex: 1 }}
+              />
+              <button 
+                className="btn btn-primary" 
+                onClick={createNewFolder}
+                disabled={creating || !newFolderName.trim()}
+              >
+                {creating ? 'Tworzenie...' : 'Utwórz'}
+              </button>
+            </div>
+          </div>
         </div>
-        <div className="modal-footer">
+        <div className="modal-footer">`
           <button className="btn btn-secondary" onClick={onClose}>Cancel</button>
           <button className="btn btn-primary" onClick={confirmSelection}>
             Wybierz „{currentFolder.name || 'Root'}”

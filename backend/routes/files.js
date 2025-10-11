@@ -105,6 +105,35 @@ router.get('/gdrive/folders', async (req, res) => {
 	}
 });
 
+// Create folder endpoints
+router.post('/onedrive/create-folder', async (req, res) => {
+	const { folderName, parentFolderId, token } = req.body;
+	try {
+		if (!folderName || !token) {
+			return res.status(400).json({ error: 'folderName i token są wymagane' });
+		}
+		const folderId = await onedrive.createFolder(folderName, token, parentFolderId || 'root');
+		res.json({ success: true, folderId });
+	} catch (err) {
+		console.error('OneDrive create folder error:', err);
+		res.status(500).json({ error: err.message });
+	}
+});
+
+router.post('/gdrive/create-folder', async (req, res) => {
+	const { folderName, parentFolderId, token } = req.body;
+	try {
+		if (!folderName || !token) {
+			return res.status(400).json({ error: 'folderName i token są wymagane' });
+		}
+		const folderId = await gdrive.createFolder(folderName, token, parentFolderId || 'root');
+		res.json({ success: true, folderId });
+	} catch (err) {
+		console.error('Google Drive create folder error:', err);
+		res.status(500).json({ error: err.message });
+	}
+});
+
 async function handleTransfer({
 	downloadStreamFn,
 	downloadTempFn,
@@ -262,6 +291,8 @@ async function handleTransfer({
 	}
 	
 	try {
+		console.log(`Transfer ${direction}: fileId=${fileId}, fileName=${fileName}, method=${method}, isFolder=${isFolder}`);
+		
 		if (isFolder) {
 			await transferFolder(fileId, fileName, targetFolderId);
 			success = true;
@@ -272,6 +303,9 @@ async function handleTransfer({
 	} catch (err) {
 		errorMessage = err.message;
 		console.error(`Błąd transferu ${direction}:`, err.message);
+		if (process.env.DEBUG_STACK === 'true') {
+			console.error(err.stack);
+		}
 	}
 
 	const elapsed = Date.now() - start;
