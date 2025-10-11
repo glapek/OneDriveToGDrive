@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
+import TransferOptions from './TransferOptions';
 
 function TransferPanel({ selectedFiles = [], clientId, progressMap = {}, onTransferStart, onSummarySent }) {
   const [method, setMethod] = useState('stream');
@@ -9,6 +10,12 @@ function TransferPanel({ selectedFiles = [], clientId, progressMap = {}, onTrans
   const [results, setResults] = useState([]);
   const [onedriveToken, setOnedriveToken] = useState('');
   const [gdriveToken, setGdriveToken] = useState('');
+  const [transferOptions, setTransferOptions] = useState({
+    targetFolderId: 'root',
+    addTimestamp: false,
+    removeAfterTransfer: false
+  });
+  const [transferStartTime, setTransferStartTime] = useState(null);
 
   const sourceService = direction === 'onedrive-to-gdrive' ? 'onedrive' : 'gdrive';
   const targetService = sourceService === 'onedrive' ? 'gdrive' : 'onedrive';
@@ -32,35 +39,38 @@ function TransferPanel({ selectedFiles = [], clientId, progressMap = {}, onTrans
     });
   }, [filesToTransfer, progressMap, direction]);
 
-  const handleTransfer = async () => {
-    if (!filesToTransfer.length) {
-      alert('Brak plików do transferu dla wybranego kierunku');
-      return;
-    }
+  const handleTransfer = async (options) => {
+    setTransferOptions(options);
     setStatus(null);
     setResults([]);
+    setTransferStartTime(Date.now());
     onTransferStart?.();
     setRunning(true);
+    
     const summaryItems = [];
     const startedAt = Date.now();
 
-    for (const file of filesToTransfer) {
+    // Dla każdego pliku:
+    for (const file of selectedFiles) {
       const body = {
         fileId: file.id,
         fileName: file.name,
         size: file.size,
-        method,
+        isFolder: file.folder,
+        sourceToken: onedriveToken || undefined,
+        targetToken: gdriveToken || undefined,
         clientId,
-        sourceToken: sourceService === 'onedrive' ? (onedriveToken || undefined) : (gdriveToken || undefined),
-        targetToken: targetService === 'onedrive' ? (onedriveToken || undefined) : (gdriveToken || undefined)
+        ...options  // targetFolderId, addTimestamp, removeAfterTransfer
       };
+
       try {
-        const res = await fetch(`/files/${direction}`, {
+        const res = await fetch('/files/onedrive-to-gdrive', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body)
         });
         const data = await res.json();
+        
         const entry = {
           fileId: file.id,
           fileName: file.name,
@@ -68,14 +78,16 @@ function TransferPanel({ selectedFiles = [], clientId, progressMap = {}, onTrans
           error: data.error || null,
           elapsedMs: data.elapsedMs || 0
         };
+        
         summaryItems.push({
           id: file.id,
           name: file.name,
           status: data.success ? 'success' : 'error',
           error: data.error || null,
-          direction,
+          direction: 'onedrive-to-gdrive',
           elapsedMs: data.elapsedMs || 0
         });
+        
         setResults((prev) => [...prev, entry]);
       } catch (err) {
         summaryItems.push({
@@ -83,10 +95,16 @@ function TransferPanel({ selectedFiles = [], clientId, progressMap = {}, onTrans
           name: file.name,
           status: 'error',
           error: err.message,
-          direction,
+          direction: 'onedrive-to-gdrive',
           elapsedMs: 0
         });
-        setResults((prev) => [...prev, { fileId: file.id, fileName: file.name, success: false, error: err.message, elapsedMs: 0 }]);
+        setResults((prev) => [...prev, { 
+          fileId: file.id, 
+          fileName: file.name, 
+          success: false, 
+          error: err.message, 
+          elapsedMs: 0 
+        }]);
       }
     }
 
@@ -95,7 +113,7 @@ function TransferPanel({ selectedFiles = [], clientId, progressMap = {}, onTrans
       success: summaryItems.every((item) => item.status === 'success'),
       items: summaryItems,
       elapsedMs: elapsedTotal,
-      direction,
+      direction: 'onedrive-to-gdrive',
       startedAt,
       finishedAt: Date.now()
     };
@@ -117,71 +135,79 @@ function TransferPanel({ selectedFiles = [], clientId, progressMap = {}, onTrans
 
   return (
     <div className="card">
-      <h2>Transfer plików</h2>
-      <div className="flex" style={{ gap: '10px', flexWrap: 'wrap', marginBottom: '12px' }}>
-        <select value={direction} onChange={(e) => setDirection(e.target.value)} disabled={running}>
-          <option value="onedrive-to-gdrive">OneDrive → Google Drive</option>
-          <option value="gdrive-to-onedrive">Google Drive → OneDrive</option>
-        </select>
-        <select value={method} onChange={(e) => setMethod(e.target.value)} disabled={running}>
-          <option value="stream">Stream</option>
-          <option value="local">Lokalny (temp)</option>
-        </select>
-        <button onClick={handleTransfer} disabled={running}>{running ? 'Trwa transfer…' : `Transferuj (${filesToTransfer.length})`}</button>
-      </div>
-
-      <div className="token-row">
-        <input
-          placeholder="Override token OneDrive (opcjonalnie)"
-          value={onedriveToken}
-          onChange={(e) => setOnedriveToken(e.target.value)}
-          disabled={running}
+      <div className="card-header">Transfer</div>
+      <div className="card-body">
+        <TransferOptions
+          selectedFiles={selectedFiles}
+          onTransfer={handleTransfer}
+          running={running}
         />
-        <input
-          placeholder="Override token Google Drive (opcjonalnie)"
-          value={gdriveToken}
-          onChange={(e) => setGdriveToken(e.target.value)}
-          disabled={running}
-        />
-      </div>
-
-      {!filesToTransfer.length && (
-        <div className="status-card" style={{ marginTop: '12px' }}>
-          Wybierz pliki z sekcji {sourceService === 'onedrive' ? 'OneDrive' : 'Google Drive'}.
-        </div>
-      )}
-
-      {buildProgress.length > 0 && (
-        <div className="progress-list" style={{ marginTop: '12px', display: 'grid', gap: '8px' }}>
-          {buildProgress.map(({ file, percent, stage, error }) => (
-            <div key={file.id} className="progress-item">
-              <div className="flex" style={{ justifyContent: 'space-between', marginBottom: '4px' }}>
-                <span>{file.name}</span>
-                <span className="muted">{percent}%</span>
-              </div>
-              <div className="progress-bar">
-                <div className={`progress-fill ${error ? 'error' : ''}`} style={{ width: `${percent}%` }} />
-              </div>
-              <div className="muted" style={{ marginTop: '4px' }}>{error ? `Błąd: ${error}` : `Etap: ${stage}`}</div>
+        
+        {/* Progress bars */}
+        {selectedFiles.length > 0 && (
+          <div className="progress-section">
+            <h4>Postęp transferu</h4>
+            <div className="progress-list">
+              {selectedFiles.map(file => {
+                const progress = progressMap[file.id];
+                return (
+                  <div key={file.id} className="progress-item">
+                    <div className="progress-info">
+                      <span className="file-name">{file.name}</span>
+                      <span className="file-size">{file.size ? `${(file.size / 1024 / 1024).toFixed(1)} MB` : ''}</span>
+                    </div>
+                    <div className="progress-bar">
+                      <div 
+                        className={`progress-fill ${progress?.error ? 'error' : ''}`} 
+                        style={{ width: `${progress?.progress || 0}%` }}
+                      />
+                    </div>
+                    <div className="progress-text">
+                      {progress?.error ? `❌ ${progress.error}` : `${progress?.stage || 'oczekuje'} - ${progress?.progress || 0}%`}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-          ))}
-        </div>
-      )}
+          </div>
+        )}
 
-      {results.length > 0 && (
-        <div className="status-card" style={{ marginTop: '12px' }}>
-          <strong>Podsumowanie:</strong>
-          <ul>
-            {results.map((item) => (
-              <li key={item.fileId} className={item.success ? 'ok' : 'pending'}>
-                {item.fileName} — {item.success ? 'OK' : `Błąd (${item.error || 'nieznany'})`}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+        {/* Podsumowanie wyników */}
+        {results.length > 0 && (
+          <div className="summary-section">
+            <h4>Podsumowanie</h4>
+            <div className="summary-stats">
+              <div className="stat-item">
+                <span className="stat-label">Przeniesionych:</span>
+                <span className="stat-value">{results.filter(r => r.success).length}/{results.length}</span>
+              </div>
+              <div className="stat-item">
+                <span className="stat-label">Czas:</span>
+                <span className="stat-value">
+                  {transferStartTime ? ((Date.now() - transferStartTime) / 1000).toFixed(1) + 's' : '—'}
+                </span>
+              </div>
+            </div>
+            
+            <div className="results-list">
+              {results.map((result, idx) => (
+                <div key={idx} className={`result-item ${result.success ? 'success' : 'error'}`}>
+                  <span className="result-icon">{result.success ? '✅' : '❌'}</span>
+                  <span className="result-name">{result.fileName}</span>
+                  {result.error && <span className="result-error">({result.error})</span>}
+                  <span className="result-time">{result.elapsedMs}ms</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
-      {status && <div className="status-card" style={{ marginTop: '12px' }}>{status}</div>}
+        {status && (
+          <div className={`status-message ${status.includes('pomyślnie') ? 'success' : 'error'}`}>
+            {status}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

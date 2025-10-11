@@ -65,36 +65,33 @@ function LoginForm() {
 
   return (
     <div className="card">
-      <h2>Logowanie</h2>
-      <p className="muted">Zaloguj się przez OAuth lub wprowadź token API, aby backend mógł wykonywać operacje.</p>
-      <div className="login-grid">
-        <div className="login-block">
-          <h3>OneDrive</h3>
-          <div className={`status-pill ${status.onedrive ? 'ok' : 'pending'}`}>{status.onedrive ? 'Token zapisany' : 'Token brak'}</div>
-          <div className="login-actions">
-            <button onClick={() => handleLogin('OneDrive OAuth')}>OAuth login</button>
-            <input placeholder="OneDrive API token" value={onedriveToken} onChange={e => setOnedriveToken(e.target.value)} />
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <button onClick={() => handleLogin('OneDrive API')}>Zapisz token</button>
-              <button onClick={() => setOnedriveToken('test')}>Demo token</button>
-            </div>
-          </div>
+      <div className="card-header">🔐 Login</div>
+      <div className="card-body">
+        <div className="input-group">
+          <label className="input-label">OneDrive Token</label>
+          <input
+            className="input"
+            type="text"
+            placeholder="Paste OneDrive access token"
+            value={onedriveToken}
+            onChange={e => setOnedriveToken(e.target.value)}
+          />
         </div>
-        <div className="login-block">
-          <h3>Google Drive</h3>
-          <div className={`status-pill ${status.gdrive ? 'ok' : 'pending'}`}>{status.gdrive ? 'Token zapisany' : 'Token brak'}</div>
-          <div className="login-actions">
-            <button onClick={() => handleLogin('Google Drive OAuth')}>OAuth login</button>
-            <input placeholder="Google Drive API token" value={gdriveToken} onChange={e => setGdriveToken(e.target.value)} />
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <button onClick={() => handleLogin('Google Drive API')}>Zapisz token</button>
-              <button onClick={() => setGdriveToken('test')}>Demo token</button>
-            </div>
-          </div>
+        
+        <div className="input-group">
+          <label className="input-label">Google Drive Token</label>
+          <input
+            className="input"
+            type="text"
+            placeholder="Paste Google Drive access token"
+            value={gdriveToken}
+            onChange={e => setGdriveToken(e.target.value)}
+          />
         </div>
-      </div>
-      <div className="flex" style={{ marginTop: '16px', justifyContent: 'flex-end', gap: '8px' }}>
-        <button onClick={clearTokens}>Wyczyść tokeny</button>
+        
+        <button className="btn btn-primary btn-lg" onClick={handleLogin}>
+          Login
+        </button>
       </div>
     </div>
   );

@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 
 export default function SettingsModal({ isOpen, onClose, config: _config, onSave }) {
 	const [activeTab, setActiveTab] = useState('general');
+	const [loading, setLoading] = useState(false);
 	const [formData, setFormData] = useState({
 		passphrase: '',
 		onedrive: { clientId: '', clientSecret: '' },
@@ -24,6 +25,28 @@ export default function SettingsModal({ isOpen, onClose, config: _config, onSave
 			subject: 'mailto:admin@example.com'
 		}
 	});
+
+	const loadCurrentConfig = async () => {
+		setLoading(true);
+		try {
+			const res = await fetch('/auth/config');
+			if (res.ok) {
+				const config = await res.json();
+				setFormData(prev => ({
+					...prev,
+					...config,
+					passphrase: '' // Don't show passphrase
+				}));
+				alert('✅ Configuration loaded successfully');
+			} else {
+				alert('❌ Failed to load configuration');
+			}
+		} catch (err) {
+			alert('❌ Error loading configuration: ' + err.message);
+		} finally {
+			setLoading(false);
+		}
+	};
 
 	const updateField = (path, value) => {
 		const keys = path.split('.');
@@ -299,6 +322,9 @@ export default function SettingsModal({ isOpen, onClose, config: _config, onSave
 				<div className="modal-footer">
 					<button className="btn btn-secondary" onClick={onClose}>
 						Cancel
+					</button>
+					<button className="btn btn-ghost" onClick={loadCurrentConfig} disabled={loading}>
+						{loading ? 'Loading...' : '📥 Load Current Config'}
 					</button>
 					<button className="btn btn-primary" onClick={handleSave}>
 						Save Settings

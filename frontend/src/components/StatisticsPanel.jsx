@@ -14,6 +14,16 @@ function StatisticsPanel({ refreshToken }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [stats, setStats] = useState(null);
+  const [collapsed, setCollapsed] = useState(
+    localStorage.getItem('stats-collapsed') === 'true'
+  );
+
+  const toggleCollapse = () => {
+    setCollapsed(prev => {
+      localStorage.setItem('stats-collapsed', String(!prev));
+      return !prev;
+    });
+  };
 
   const fetchStats = useCallback(async () => {
     setLoading(true);
@@ -36,42 +46,41 @@ function StatisticsPanel({ refreshToken }) {
 
   return (
     <div className="card">
-      <div className="list-header">
-        <h2>Statystyki</h2>
-        <button onClick={fetchStats} disabled={loading}>{loading ? 'Odświeżanie…' : 'Odśwież'}</button>
+      <div className="card-header flex-between">
+        <span>📊 Statistics</span>
+        <button 
+          className="btn btn-ghost btn-sm" 
+          onClick={toggleCollapse}
+        >
+          {collapsed ? '▼ Show' : '▲ Hide'}
+        </button>
       </div>
-      {error && <div className="card error">{error}</div>}
-      {!stats && !loading ? (
-        <div className="muted">Brak danych statystycznych.</div>
-      ) : (
-        stats && (
-          <div className="stack" style={{ gap: '6px', marginTop: '12px' }}>
-            <div className="flex" style={{ gap: '10px', flexWrap: 'wrap' }}>
-              <span><strong>Łącznie:</strong> {stats.totalTransfers}</span>
-              <span><strong>Sukcesy:</strong> {stats.successes}</span>
-              <span><strong>Błędy:</strong> {stats.failures}</span>
-              <span><strong>Średni czas:</strong> {stats.averageDuration} ms</span>
-              <span><strong>Łączny rozmiar:</strong> {formatBytes(stats.totalBytes)}</span>
-            </div>
-            {stats.history?.length ? (
-              <div className="history">
-                <h3 style={{ fontSize: '1rem', marginTop: '8px' }}>Ostatnie transfery</h3>
-                <ul className="history-list">
-                  {stats.history.slice(0, 8).map((item) => (
-                    <li key={`${item.timestamp}-${item.id}`}>
-                      <span className={`badge ${item.success ? 'ok' : 'pending'}`}>{item.success ? 'OK' : 'Błąd'}</span>
-                      <span>{item.name}</span>
-                      <span className="muted">{item.direction}</span>
-                      <span className="muted">{item.elapsedMs} ms</span>
-                    </li>
-                  ))}
-                </ul>
+      
+      {!collapsed && (
+        <div className="card-body">
+          {loading && <div className="muted">Ładowanie statystyk...</div>}
+          {error && <div className="card error">{error}</div>}
+          {!stats && !loading && !error && <div className="muted">Brak danych statystycznych.</div>}
+          {stats && (
+            <div className="stats-grid">
+              <div className="stat-card">
+                <div className="stat-label">Total Transfers</div>
+                <div className="stat-value">{stats.totalTransfers || 0}</div>
               </div>
-            ) : (
-              <div className="muted">Brak historii transferów.</div>
-            )}
-          </div>
-        )
+              <div className="stat-card">
+                <div className="stat-label">Success Rate</div>
+                <div className="stat-value">
+                  {stats.totalTransfers > 0 ? ((stats.successes / stats.totalTransfers) * 100).toFixed(1) : 0}%
+                </div>
+              </div>
+              {/* ... więcej statystyk ... */}
+            </div>
+          )}
+          
+          <button className="btn btn-secondary" onClick={fetchStats} disabled={loading}>
+            {loading ? 'Odświeżanie…' : '🔄 Refresh'}
+          </button>
+        </div>
       )}
     </div>
   );

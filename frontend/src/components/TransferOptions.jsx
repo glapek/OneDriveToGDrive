@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 
-export default function TransferOptions({ onTransfer, selectedFiles }) {
+export default function TransferOptions({ onTransfer, selectedFiles, running = false }) {
 	const [targetFolder, setTargetFolder] = useState('root');
 	const [addTimestamp, setAddTimestamp] = useState(false);
 	const [removeAfter, setRemoveAfter] = useState(false);
@@ -68,9 +68,9 @@ export default function TransferOptions({ onTransfer, selectedFiles }) {
 				<button
 					className="btn btn-primary btn-lg"
 					onClick={handleTransfer}
-					disabled={selectedFiles.length === 0}
+					disabled={selectedFiles.length === 0 || running}
 				>
-					Transfer {selectedFiles.length} item{selectedFiles.length !== 1 ? 's' : ''}
+					{running ? 'Transferring...' : `Transfer ${selectedFiles.length} item${selectedFiles.length !== 1 ? 's' : ''}`}
 				</button>
 			</div>
 		</div>
@@ -79,5 +79,6 @@ export default function TransferOptions({ onTransfer, selectedFiles }) {
 
 TransferOptions.propTypes = {
 	onTransfer: PropTypes.func.isRequired,
-	selectedFiles: PropTypes.array.isRequired
+	selectedFiles: PropTypes.array.isRequired,
+	running: PropTypes.bool
 };
