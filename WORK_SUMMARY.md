@@ -4,7 +4,6 @@
 **Czas pracy:** ~4 godziny  
 **Status:** ✅ Backend gotowy | ⚠️  Frontend wymaga integracji (~2-3h)
 
----
 
 ## ✅ CO ZOSTAŁO ZROBIONE
 
@@ -27,7 +26,6 @@
 
 **Rezultat:** Backend może teraz przenosić całe struktury folderów rekursywnie, zachowując hierarchię!
 
----
 
 ### 2. ✅ Folder docelowy + Timestamp + Remove After Transfer
 
@@ -47,7 +45,6 @@
 
 **Rezultat:** Użytkownik może wybrać gdzie zapisać pliki, uniknąć konfliktów nazw, i opcjonalnie usunąć źródło!
 
----
 
 ### 3. ✅ HTTPS Auto-Setup (mkcert/OpenSSL)
 
@@ -85,7 +82,6 @@ USE_HTTPS=true TEST_MODE=true node backend/index.js
 # Aplikacja dostępna na: https://localhost:3001
 ```
 
----
 
 ### 4. ✅ Modern UI - Apple Design System
 
@@ -127,7 +123,6 @@ USE_HTTPS=true TEST_MODE=true node backend/index.js
 import './styles-modern.css';
 ```
 
----
 
 ### 5. ✅ Settings Modal (Konfiguracja w popup)
 
@@ -153,7 +148,6 @@ import './styles-modern.css';
 3. Renderować modal: `{showSettings && <SettingsModal ... />}`
 4. Usunąć ConfigPanel z main view
 
----
 
 ## 📋 UTWORZONE PLIKI
 
@@ -173,7 +167,6 @@ import './styles-modern.css';
 3. ✅ `FRONTEND_INTEGRATION_GUIDE.md` - step-by-step integracja frontendu
 4. ✅ `STYLE_MIGRATION_GUIDE.md` - mapping starych klas CSS → nowe
 
----
 
 ## ⚠️  CO WYMAGA DOKOŃCZENIA
 
@@ -199,7 +192,6 @@ import './styles-modern.css';
 
 **Szczegóły:** Zobacz `FRONTEND_INTEGRATION_GUIDE.md` KROK 1
 
----
 
 ### PRIORYTET 2: Aktualizacja komponentów (1h)
 
@@ -224,7 +216,6 @@ import './styles-modern.css';
 
 **Szczegóły:** Zobacz `FRONTEND_INTEGRATION_GUIDE.md` KROK 2
 
----
 
 ## 🚀 QUICK START (po integracji)
 
@@ -242,7 +233,6 @@ USE_HTTPS=true TEST_MODE=true node backend/index.js
 # → https://localhost:3001
 ```
 
----
 
 ## 📊 STATYSTYKI PROJEKTU
 
@@ -264,7 +254,6 @@ USE_HTTPS=true TEST_MODE=true node backend/index.js
 - **Frontend:** 0 (tylko nowe komponenty - integracja pending)
 - **Dokumentacja:** 1 plik (README.md)
 
----
 
 ## 🎯 NASTĘPNE KROKI
 
@@ -280,7 +269,6 @@ USE_HTTPS=true TEST_MODE=true node backend/index.js
 4. **Folder Picker Modal** - browse folders wizualnie zamiast wklejać ID
 5. **Progress percentage** - realny % bazowany na bajtach
 
----
 
 ## 📖 PRZYDATNE LINKI
 
@@ -293,7 +281,6 @@ USE_HTTPS=true TEST_MODE=true node backend/index.js
 - `STYLE_MIGRATION_GUIDE.md` - mapping starych klas CSS → nowe
 - `QUICK_REFERENCE.md` - szybkie komendy i troubleshooting
 
----
 
 ## 🎉 PODSUMOWANIE
 
@@ -325,8 +312,14 @@ Po dokończeniu integracji będziesz mieć **w pełni funkcjonalną** aplikację
 - ✅ Settings w modern modal
 - ✅ Kompletna dokumentacja (11 plików .md)
 
----
 
 **Powodzenia z integracją! 🚀**
 
 **Pytania?** Sprawdź dokumentację w folderze głównym lub napisz Issue na GitHub.
+
+## Ostatnie operacje (krótko)
+
+- Dodano robust start script na pulpicie: `/Users/dg/Desktop/start.sh` (uruchamia backend w HTTPS, rotuje logi, zapisuje PID i przechwytuje sygnały). Przydatne podczas testów OAuth pod HTTPS.
+- Backend callback handlers (`/auth/onedrive/callback`, `/auth/gdrive/callback`) logują teraz przychodzące requesty, co ułatwia debugowanie `ERR_EMPTY_RESPONSE` i nieudanych OAuth popupów.
+- Uzupełniono telemetrykę transferów (v1.0.2): per-file speed/sma/eta oraz global progress bar we frontendzie.
+- ✅ Settings w modern modal

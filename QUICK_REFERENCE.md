@@ -30,6 +30,16 @@ node backend/index.js
 # Otwórz: http://localhost:3001
 ```
 
+> Jeśli chcesz uruchomić z HTTPS lokalnie (zalecane dla OAuth popupów), ustaw zmienną środowiskową `USE_HTTPS=true` lub użyj helpera startowego (jeśli istnieje):
+
+```bash
+USE_HTTPS=true node backend/index.js
+# lub (jeśli przygotowano)
+/Users/dg/Desktop/start.sh
+```
+
+Uwaga: Jeśli uruchamiasz pod HTTPS, pamiętaj zaktualizować Redirect URIs w Azure / Google Console do `https://localhost:3001/auth/onedrive/callback` i `https://localhost:3001/auth/gdrive/callback`.
+
 ---
 
 ## Konfiguracja w UI

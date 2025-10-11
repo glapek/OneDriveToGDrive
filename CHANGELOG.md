@@ -18,6 +18,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **OAuth Error Handling**: Improved OneDrive OAuth callback error reporting with detailed troubleshooting information for `server_error` (Azure AD configuration issues)
 - **Stream Error Handling**: Added proper error handling for write streams in `downloadFileToTemp()` function
 
+## [1.0.2] - 2025-10-11
+
+### Added
+- Progress telemetry: backend emits per-file `transferred`, `size`, `speed`, `avgSpeed`, and `eta` events during transfers. These are sent via WebSocket `transfer-progress` messages so the frontend can display current speed and ETA.
+- Frontend: Global sticky progress bar showing overall progress and current file speed; per-file speed display in TransferPanel.
+
+### Fixed
+- Large transfer UX improvements: more reliable progress updates and write-stream resilience when downloading/uploading large files.
+
 ## [1.0.0] - 2025-01-11
 
 ### Added

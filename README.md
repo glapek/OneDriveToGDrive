@@ -7,7 +7,14 @@
 
 Aplikacja webowa do transferu plików pomiędzy OneDrive Personal a Google Drive z pełnym OAuth 2.0 flow, encrypted storage, i modern Apple-inspired UI.
 
-## 📚 Dokumentacja
+## � Recent changes (short)
+
+- v1.0.2 (2025-10-11): Backend now emits per-file byte-level progress with current speed, average speed and ETA; frontend adds a sticky global progress bar and per-file speed display. Improvements to large-transfer UX and progress reliability.
+- v1.0.1 (2025-01-11): Hotfix for OneDrive stream compatibility (fixed "stream.pipe is not a function") and improved OAuth callback error messages. Additional write-stream error handling in transfers.
+- HTTPS / OAuth: `USE_HTTPS=true` is fully supported; redirect URIs are now generated from the running protocol/port. If you run under HTTPS, make sure your registered redirect URIs in Azure/Google are `https://localhost:3001/auth/onedrive/callback` and `https://localhost:3001/auth/gdrive/callback` (or your domain).
+- Dev start helper: a robust launcher script may be available at `/Users/dg/Desktop/start.sh` to start the backend with HTTPS by default, rotate logs and manage the process lifecycle.
+
+## �📚 Dokumentacja
 
 ### Setup & Quick Start
 - **[QUICK_REFERENCE.md](QUICK_REFERENCE.md)** - ⚡ Szybki przewodnik (komendy, konfiguracja, troubleshooting)

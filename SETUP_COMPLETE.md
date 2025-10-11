@@ -49,6 +49,20 @@ TEST_MODE=true node backend/index.js
 ```
 Backend działa na porcie **3001** w trybie symulacji.
 
+## 🔧 Dodatkowe uwagi (HTTPS / start script / updates)
+
+- Jeśli chcesz uruchomić backend z HTTPS lokalnie użyj:
+
+```bash
+USE_HTTPS=true TEST_MODE=true node backend/index.js
+```
+
+- Alternatywnie, sprawdź pomocniczy skrypt startowy umieszczony na pulpicie: `/Users/dg/Desktop/start.sh`. Skrypt uruchamia backend z HTTPS domyślnie, obraca logi i zapisuje PID procesu.
+
+- Naprawy i aktualizacje:
+   - v1.0.1 - hotfix: konwersja streamów Microsoft Graph Response na Node streamy (fix: "stream.pipe is not a function") oraz lepsze logowanie błędów OAuth.
+   - v1.0.2 - dodano telemetrykę prędkości transferu (speed/avgSpeed/eta) i globalny pasek postępu we frontendzie.
+
 ---
 
 ## 📁 Utworzone pliki dokumentacyjne
